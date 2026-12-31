@@ -20,7 +20,11 @@ button svg{width:20px;height:20px}
 .inv button{touch-action:none;cursor:grab;padding:10px 16px;user-select:none}
 .inv svg{width:40px;height:40px;pointer-events:none}
 .x{stroke:#33203f;stroke-width:9;stroke-linecap:round;opacity:.7;pointer-events:none}
-.dead{filter:drop-shadow(0 0 7px #d0002a)}
+.dead{filter:drop-shadow(0 0 7px #d0002a)!important}
+.why{fill:none;stroke:#24182f;stroke-width:6;stroke-dasharray:14 8;pointer-events:none}
+.shop{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.shop button{flex-direction:column;border-radius:18px;gap:2px}
+.shop button svg{width:52px;height:52px}
 #board{border-radius:26px;width:100%;touch-action:none;user-select:none;margin:8px 0;display:block}
 #board:focus{outline:2px solid var(--accent)}
 .cell{cursor:pointer}
@@ -139,7 +143,7 @@ dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
  <div class="hero" id="hero"></div>
  <h1>Chessdoku</h1>
  <div id="total"></div>
- <button id="play"></button><button id="levels">Levels</button><button id="mHelp">How to play</button><button id="mOpts">Settings</button>
+ <button id="play"></button><button id="levels">Levels</button><button id="mSkins">Skins</button><button id="mHelp">How to play</button><button id="mOpts">Settings</button>
 </div>
 <main hidden>
  <header><strong id="level"></strong><div class="tools"><button id="reset" aria-label="Reset board and hearts" title="Reset board and hearts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button><button id="opts" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4"/></svg></button><button id="home">Menu</button></div></header>
@@ -153,8 +157,14 @@ dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 </main>
 <dialog id="dHelp">
  <h2>How to play</h2>
- <p>Place every piece from your tray. Each piece goes on the region of its own color, red on red, and no piece may attack another. A wrong or attacking placement costs a heart; lose all three and the board starts over. Reset clears the board and refills your hearts. Beating a level for the first time earns coins, and each hint costs coins. No guessing is needed: cross out any square that would leave another color with nowhere to go. Start with a color that has one square, or a rook or queen line. Correct moves within 8 seconds build a combo worth more points, and fast, flawless wins earn a bonus. Pawns attack diagonally upward.</p>
- <p>Pick a piece in the tray. Tap or click a square once to cross it with an X, drag across squares to cross several (start on an X to erase), double-tap or double-click to place or remove a piece, or drag a piece from the tray. Keys: 1 to 7 pick, arrows move, Enter places, X crosses,</p>
+ <p>Place every piece from your tray. Each piece goes on the region of its own color, red on red, and no piece may attack another. A wrong or attacking placement costs a heart; lose all three and the board starts over. Reset clears the board and refills your hearts. Beating a level for the first time earns coins, with a bonus for no mistakes and no hints. Coins buy skins and hints, and a hint shows the next step and why. No guessing is needed: cross out any square that would leave another color with nowhere to go. Start with a color that has one square, or a rook or queen line. Correct moves within 8 seconds build a combo worth more points, and fast, flawless wins earn a bonus. Pawns attack diagonally upward.</p>
+ <p>Pick a piece in the tray. Tap or click a square once to cross it with an X, drag across squares to cross several (start on an X to erase), double-tap or double-click to place or remove a piece, or drag a piece from the tray. Keys: 1 to 7 pick, arrows move, Enter places, X crosses.</p>
+ <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="dSkins">
+ <h2>Skins</h2><p id="purse" aria-live="polite"></p>
+ <h3>Pieces</h3><div class="shop" id="skinPieces"></div>
+ <h3>Board</h3><div class="shop" id="skinBoards"></div>
  <form method="dialog"><button>Close</button></form>
 </dialog>
 <dialog id="dLevels"><h2>Choose a level</h2><div id="grid"></div><form method="dialog"><button>Close</button></form></dialog>
@@ -164,7 +174,7 @@ dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
  <label>Music volume<input id="vMusic" type="range" min="0" max="1" step="0.05"></label>
  <label>Sound effects volume<input id="vSfx" type="range" min="0" max="1" step="0.05"></label>
  <p><button id="restart">Restart game</button></p>
- <div id="sure" hidden><p>This erases your levels, coins, points and stars.</p><div class="row"><button id="sureYes">Yes, restart</button><button id="sureNo">Keep playing</button></div></div>
+ <div id="sure" hidden><p>This erases your levels, coins, points, stars and skins.</p><div class="row"><button id="sureYes">Yes, restart</button><button id="sureNo">Keep playing</button></div></div>
  <form method="dialog"><button>Close</button></form>
 </dialog>
 <script>
@@ -201,7 +211,7 @@ const Regions = {
   isLine(cells, n) {                           // all in one row, or all in one column
     return cells.every(i => (i / n | 0) === (cells[0] / n | 0)) || cells.every(i => i % n === cells[0] % n);
   },
-  grow(seeds, n, rnd, fixed, shape) {          // random flood fill; region `fixed` is exactly `shape`
+  grow(seeds, n, rnd, fixed, shape, max = n * n) {  // flood fill; region `fixed` is exactly `shape`
     const map = Array(n * n).fill(-1);
     seeds.forEach((s, id) => map[s] = id);
     shape.forEach(i => map[i] = fixed);
@@ -209,7 +219,13 @@ const Regions = {
       const edge = [];
       map.forEach((id, i) => { if (id >= 0 && id !== fixed) for (const j of this.neighbors(i, n)) if (map[j] < 0) edge.push([j, id]); });
       if (!edge.length) return null;           // a pocket only the fixed region touches
-      const [j, id] = edge[rnd(edge.length)];
+      // Usually feed the smallest region so no colour swallows the board.
+      const size = id => map.reduce((s, v) => s + (v === id), 0);
+      const open = edge.filter(e => size(e[1]) < max);
+      if (!open.length) return null;
+      const low = Math.min(...open.map(e => size(e[1])));
+      const pool = rnd(3) ? open.filter(e => size(e[1]) <= low + 1) : open;
+      const [j, id] = pool[rnd(pool.length)];
       map[j] = id;
     }
     return map;
@@ -224,26 +240,43 @@ const Regions = {
 };
 
 // ---------- Puzzle solving ----------
+// One human rule: cross a square if a piece there would leave another colour with no square.
+// `limit` caps how many squares of that other colour a player ever has to check at once.
 const Solver = {
-  // No-guessing solver. Region `id` only takes piece types[id]. One human rule, repeated:
-  // cross out a square if a piece there would leave some other colour with no square at all.
-  // Only impossible squares are removed, so reaching one square per colour also proves uniqueness.
-  deduce(map, types, n) {
-    const cand = types.map((_, id) => map.flatMap((v, i) => v === id ? [i] : []));
-    const wide = cand.map(list => !Regions.isLine(list, n));
-    let squeezed = false;
-    for (let changed = true; changed;) {
-      changed = false;
-      cand.forEach((list, id) => {
-        const keep = list.filter(c => !cand.some((other, o) =>
-          o !== id && other.every(j => Chess.clash(types[id], c, types[o], j, n))));
-        if (keep.length !== list.length) {
-          cand[id] = keep; changed = true;
-          if (wide[id] && 'RQ'.includes(types[id]) && keep.length > 1 && Regions.isLine(keep, n)) squeezed = true;
-        }
-      });
+  // One elimination: the smallest colour that rules something out, and every square it rules out.
+  step(cand, types, n, limit = 49) {
+    const order = [...cand.keys()].filter(o => cand[o].length <= limit).sort((a, b) => cand[a].length - cand[b].length);
+    let best = null;
+    for (const o of order) {                   // among equally easy reasons, take the one that rules out most
+      if (best && cand[o].length > cand[best.by].length) break;
+      for (let id = 0; id < cand.length; id++) {
+        if (id === o) continue;
+        const cells = cand[id].filter(c => cand[o].every(j => Chess.clash(types[id], c, types[o], j, n)));
+        if (cells.length && (!best || cells.length > best.cells.length)) best = {by: o, id, cells};
+      }
     }
-    return {cand, squeezed, solved: cand.every(list => list.length === 1)};
+    return best;
+  },
+  // Works in rounds: everything visible at once is removed together. `waves` is how long the chain
+  // of reasoning is, `effort` weighs each removal by how many squares had to be checked for it.
+  deduce(map, types, n, limit) {
+    const cand = types.map((_, id) => map.flatMap((v, i) => v === id ? [i] : []));
+    let waves = 0, effort = 0, narrow = 0;
+    for (;;) {
+      const cut = cand.map(list => new Map()), was = cand.map(list => list.slice());
+      was.forEach((list, id) => list.forEach(c => {
+        let best = 99;
+        was.forEach((other, o) => { if (o !== id && other.length <= limit && other.length < best && other.every(j => Chess.clash(types[id], c, types[o], j, n))) best = other.length; });
+        if (best < 99) cut[id].set(c, best);
+      }));
+      const found = cut.reduce((sum, m) => sum + m.size, 0);
+      if (!found) break;
+      waves++;
+      if (found < 2 && cand.some(l => l.length > 2)) narrow++;
+      cut.forEach((m, id) => { for (const k of m.values()) effort += k * k; cand[id] = cand[id].filter(c => !m.has(c)); });
+      if (cand.some(l => !l.length)) break;
+    }
+    return {cand, waves, effort, narrow, solved: cand.every(list => list.length === 1)};
   }
 };
 
@@ -258,62 +291,86 @@ const Generator = {
     };
   },
   shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; },
+  // Level 1 is the narrated tutorial board. The recorded lines name its colours, so it is stored as data.
+  tutorial: {"n":5,"pieces":["Q","R","B","N","K"],"map":[0,0,1,1,2,0,1,1,1,3,4,4,1,1,3,4,4,3,3,3,4,4,3,3,3],"answer":[[5,"Q"],[13,"R"],[4,"B"],[19,"N"],[21,"K"]]},
   spec(level) {
-    const n = Math.min(7, 5 + ((level - 1) / 3 | 0));
-    const bags = n === 4 ? ['QRBN'] : n === 5 ? ['QRBNK', 'QQRNB', 'QRRBN', 'QRBNP'] : n === 6 ? ['QQRRBN', 'QQRBBK', 'QRRRBN', 'QQRRNP'] : ['QQQRRBN', 'QQQRRBK', 'QQQRBBN', 'QQRRRNP'];
-    return {n, pieces: bags[level <= 4 ? 0 : (level - 1) % 4].split('')};
+    const n = level < 7 ? 5 : level < 16 ? 6 : 7;
+    const bags = n === 5 ? ['QRBNK', 'QQRNB', 'QRRBN', 'QRBNP'] : n === 6 ? ['QQRRBN', 'QQRBBK', 'QRRRBN', 'QQRRNP'] : ['QQQRRBN', 'QQQRRBK', 'QQQRBBN', 'QQRRRNP'];
+    const limit = level < 4 ? 1 : level < 16 ? 2 : 3;
+    const breather = level % 5 === 0;          // every fifth level eases off
+    // Target effort climbs inside each board size and restarts a little lower when the board grows.
+    const base = level < 7 ? 14 + level * 5 : level < 16 ? 40 + (level - 7) * 7 : 70 + Math.min(level - 16, 30) * 4;
+    const share = n * n / (n === 5 ? 5 : n === 6 ? 6 : 7);
+    return {n, pieces: bags[(level - 1) % 4].split(''), limit, breather, target: Math.round(base * (breather ? .65 : 1)), max: Math.round(share * 1.6), min: 2};
   },
   seeds(pieces, n, rnd) {                      // random non-attacking layout: the intended answer
     const out = [];
+    let budget = 4000;
     const go = k => k === pieces.length || this.shuffle([...Array(n * n).keys()], rnd).some(i => {
-      if (out.some((j, m) => i === j || Chess.clash(pieces[k], i, pieces[m], j, n))) return false;
+      if (--budget < 0 || out.some((j, m) => i === j || Chess.clash(pieces[k], i, pieces[m], j, n))) return false;
       out.push(i);
       if (go(k + 1)) return true;
       out.pop(); return false;
     });
     return go(0) ? out : null;
   },
-  make(level) {
-    const {n, pieces} = this.spec(level), rnd = this.rng(level * 7919);
-    for (let attempt = 0; attempt < 1500; attempt++) {
-      const seeds = this.seeds(pieces, n, rnd);
-      if (!seeds) continue;
-      // Opening clue. Levels 1-3: one colour with a single square. Later: a rook or queen line,
-      // which lets the player cross out the rest of that row or column.
-      const single = level <= 3;
-      const majors = [...pieces.keys()].filter(k => 'RQ'.includes(pieces[k]));
-      const fixed = single ? rnd(pieces.length) : majors[rnd(majors.length)];
-      const shape = [seeds[fixed]];
-      if (!single) {
-        const d = rnd(2) ? 1 : n, length = level < 7 ? 3 : 2;
-        while (shape.length < length) {
-          const next = [shape[0] - d, shape[shape.length - 1] + d].filter(i =>
-            i >= 0 && i < n * n && !seeds.includes(i) && Regions.isLine([...shape, i], n));
-          if (!next.length) break;
-          shape.push(next[rnd(next.length)]); shape.sort((a, b) => a - b);
-        }
-        if (shape.length < 2) continue;
-      }
-      const map = Regions.grow(seeds, n, rnd, fixed, shape);
-      if (!map) continue;
-      const answer = new Map(seeds.map((s, k) => [s, pieces[k]]));
-      // Repair loop: while logic gets stuck, move one undecided square (never an answer square)
-      // into a neighbouring region, then reason again.
-      for (let step = 0; step < 60; step++) {
-        const {cand, solved, squeezed} = Solver.deduce(map, pieces, n);
-        // Hard levels also want a wide area squeezed into a line (dropped if very hard to find).
-        if (solved && (level < 7 || squeezed || attempt > 300)) return {n, pieces, map, answer, squeezed};
-        if (solved) break;
-        const stuck = cand.filter(list => list.length > 1).flat().filter(i => !answer.has(i));
-        const moved = this.shuffle(stuck, rnd).some(i =>
-          this.shuffle(Regions.neighbors(i, n), rnd).some(j => {
-            if (map[j] === map[i] || map[i] === fixed || map[j] === fixed || !Regions.connected(map, map[i], i, n)) return false;
-            map[i] = map[j]; return true;
-          }));
-        if (!moved) break;
-      }
+  candidate({n, pieces, limit, max, min}, single, rnd) {
+    const seeds = this.seeds(pieces, n, rnd);
+    if (!seeds) return null;
+    // Opening clue. Early levels: one colour with a single square. Later: a short rook or queen line.
+    const majors = [...pieces.keys()].filter(k => 'RQ'.includes(pieces[k]));
+    const fixed = single ? rnd(pieces.length) : majors[rnd(majors.length)];
+    const shape = [seeds[fixed]];
+    if (!single) {
+      const d = rnd(2) ? 1 : n;
+      const next = [shape[0] - d, shape[0] + d].filter(i => i >= 0 && i < n * n && !seeds.includes(i) && Regions.isLine([...shape, i], n));
+      if (!next.length) return null;
+      shape.push(next[rnd(next.length)]);
     }
-    throw new Error('No unique puzzle found for level ' + level);
+    const map = Regions.grow(seeds, n, rnd, fixed, shape, max);
+    if (!map) return null;
+    const size = id => map.reduce((s, v) => s + (v === id), 0);
+    const answer = new Map(seeds.map((s, k) => [s, pieces[k]]));
+    // Repair loop: while logic gets stuck, move one undecided square (never an answer square)
+    // into a neighbouring region, keeping region sizes in bounds, then reason again.
+    for (let step = 0; step < 50; step++) {
+      const found = Solver.deduce(map, pieces, n, limit);
+      if (found.solved) {
+        if (pieces.some((_, id) => id !== fixed && (size(id) < min || size(id) > max))) return null;
+        return {n, pieces, map, answer, limit, waves: found.waves, effort: found.effort, narrow: found.narrow};
+      }
+      const stuck = found.cand.filter(list => list.length > 1).flat().filter(i => !answer.has(i));
+      const moved = this.shuffle(stuck, rnd).some(i => {
+        const from = map[i];
+        if (from === fixed || size(from) <= min) return false;
+        return this.shuffle(Regions.neighbors(i, n), rnd).some(j => {
+          if (map[j] === from || map[j] === fixed || size(map[j]) >= max || !Regions.connected(map, from, i, n)) return false;
+          map[i] = map[j]; return true;
+        });
+      });
+      if (!moved) return null;
+    }
+    return null;
+  },
+  make(level) {
+    if (level === 1) {
+      const t = this.tutorial;
+      return {n: t.n, pieces: t.pieces.slice(), map: t.map.slice(), answer: new Map(t.answer), limit: 1};
+    }
+    const spec = this.spec(level), rnd = this.rng(level * 7919 + 2), single = level <= 3;
+    // Collect several fair boards and keep the one closest to this level's target difficulty.
+    let best = null, bestGap = Infinity;
+    for (let attempt = 0, found = 0; attempt < 6000 && found < 40; attempt++) {
+      // If a strict rule set is very unlucky for some level, loosen it a little and keep going.
+      const rules = attempt < 2500 || best ? spec : {...spec, limit: Math.min(3, spec.limit + 1), max: spec.max + 3, min: 1};
+      const p = this.candidate(rules, single, rnd);
+      if (!p) continue;
+      found++;
+      const gap = Math.abs(p.effort - spec.target) + p.narrow * 12;
+      if (gap < bestGap) { best = p; bestGap = gap; if (gap <= 3) break; }
+    }
+    if (!best) throw new Error('No fair puzzle found for level ' + level);
+    return best;
   }
 };
 
@@ -325,13 +382,35 @@ class Inventory {                              // one piece per region: its colo
 }
 
 // ---------- Economy ----------
-const Economy = {levelReward: 50, hintCost: 50};  // reward is paid on the first clear of a level only
+const Economy = {levelReward: 50, flawlessReward: 25, hintCost: 20};  // rewards are paid on the first clear only
+
+// ---------- Skins ----------
+// Skins never change a piece's or region's colour identity, only the finish around it.
+const Skins = {
+  piece: {
+    classic: {name: 'Classic', cost: 0, edge: '#fff', glow: ''},
+    story: {name: 'Storybook', cost: 150, edge: '#24182f', glow: 'drop-shadow(0 3px 0 #24182f66)'},
+    sakura: {name: 'Sakura', cost: 250, edge: '#ffd1e3', glow: 'drop-shadow(0 0 4px #ff2c8a)'},
+    gold: {name: 'Royal gold', cost: 350, edge: '#ffd34d', glow: 'drop-shadow(0 0 3px #7a5200)'},
+    neon: {name: 'Neon', cost: 450, edge: '#eaffff', glow: 'drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #00e5ff)'}
+  },
+  board: {
+    plum: {name: 'Plum', cost: 0, frame: '#1a0f24', sky: '#4a2f66', deep: '#1b1126'},
+    ocean: {name: 'Deep sea', cost: 150, frame: '#08202e', sky: '#1f5a70', deep: '#07141f'},
+    forest: {name: 'Forest', cost: 200, frame: '#12261a', sky: '#2f5a3d', deep: '#0c1a11'},
+    rose: {name: 'Rose night', cost: 300, frame: '#2e0f20', sky: '#8a3560', deep: '#210a17'}
+  },
+  owns(save, kind, id) { return !this[kind][id].cost || save.owned.includes(`${kind}:${id}`); },
+  current(kind) {                              // the narrated tutorial always looks the way it was written
+    return this[kind][Tutorial.active() ? Object.keys(this[kind])[0] : game.save[kind + 'Skin']];
+  }
+};
 
 // ---------- Persistence ----------
 const Store = {
   key: 'realmOfTruce.v1',
   load() {
-    const d = {level:1, unlocked:1, music:.4, sfx:.7, placed:[], hints:0, fails:0, time:0, score:0, scored:[], best:{}, stars:{}, coins:-1, mistakes:[], taught:false};
+    const d = {level:1, unlocked:1, music:.4, sfx:.7, placed:[], hints:0, fails:0, time:0, score:0, scored:[], best:{}, stars:{}, coins:-1, mistakes:[], taught:false, marks:[], owned:[], pieceSkin:'classic', boardSkin:'plum', gen:2};
     try {
       const s = JSON.parse(localStorage.getItem(this.key)) || {};
       for (const k of ['level','unlocked','music','sfx','hints','fails','time','score','coins']) if (Number.isFinite(s[k])) d[k] = s[k];
@@ -344,6 +423,13 @@ const Store = {
       if (s.best && typeof s.best === 'object') d.best = s.best;
       if (s.stars && typeof s.stars === 'object') d.stars = s.stars;
       d.taught = s.taught === true;
+      if (Array.isArray(s.owned)) d.owned = s.owned.filter(k => typeof k === 'string');
+      for (const kind of ['piece', 'board']) {
+        const id = s[kind + 'Skin'];
+        if (Object.hasOwn(Skins[kind], id) && Skins.owns(d, kind, id)) d[kind + 'Skin'] = id;
+      }
+      // Puzzles changed in generator 2: an unfinished board from the old one no longer fits.
+      if (s.gen !== 2 && d.level !== 1) Object.assign(d, {placed: [], marks: [], scored: [], mistakes: [], hints: 0, fails: 0, time: 0});
     } catch (e) { console.warn('Save unreadable or storage blocked', e); }
     // Saves from before coins existed get paid for the levels already beaten.
     if (d.coins < 0) d.coins = Object.values(d.stars).filter(Boolean).length * Economy.levelReward;
@@ -454,23 +540,33 @@ class Game {
     if (this.newBest) s.best[s.level] = s.time;
     this.bonus = s.stars[s.level] ? 0 : 200 + (!s.fails && !s.hints ? 500 : 0) + Math.max(0, 120 - s.time) * 5;
     s.score += this.bonus;
-    this.earned = s.stars[s.level] ? 0 : Economy.levelReward;
+    this.earned = s.stars[s.level] ? 0 : Economy.levelReward + (!s.fails && !s.hints ? Economy.flawlessReward : 0);
     s.coins += this.earned;
     s.stars[s.level] = Math.max(stars, s.stars[s.level] || 0);
     s.unlocked = Math.max(s.unlocked, s.level + 1);
   }
   reset() { if (this.won) this.save.time = 0; this.save.fails = 0; if (this.won) this.save.mistakes = []; this.placed.clear(); this.marks.clear(); this.won = false; this.persist(); }
-  hint() {                                     // the solution is unique, so hints are never wrong
+  hint() {                                     // gives the next logical step and says why
     if (this.won) return null;
-    if (this.save.coins < Economy.hintCost) return `A hint costs ${Economy.hintCost} coins and you have ${this.save.coins}. Beat a new level to earn more.`;
+    if (this.save.coins < Economy.hintCost) return {text: `A hint costs ${Economy.hintCost} coins and you have ${this.save.coins}. Beat a new level to earn more.`};
     this.save.coins -= Economy.hintCost;
     this.save.hints++;
-    const {answer} = this.puzzle;
-    const wrong = [...this.placed].find(([i, t]) => answer.get(i) !== t);
-    if (wrong) { this.remove(wrong[0]); return 'Removed a piece that could not stay there.'; }
-    const [i, t] = [...answer].find(([i]) => !this.placed.has(i));
-    this.place(i, this.puzzle.map[i]);
-    return `Placed a ${Chess.names[t]} for you.`;
+    const {n, map, answer} = this.puzzle, types = this.inv.type;
+    const name = id => `${View.names[id]} ${Chess.names[types[id]]}`;
+    const bad = [...this.marks].find(i => answer.has(i));
+    if (bad !== undefined) { this.marks.delete(bad); this.persist(); return {text: 'One X was on a square you need. I removed it.', show: [bad]}; }
+    const cand = types.map((_, id) => map.flatMap((v, i) => v === id && !this.marks.has(i) ? [i] : []));
+    for (const [i] of this.placed) cand[map[i]] = [i];
+    const only = cand.findIndex((list, id) => list.length === 1 && this.inv.left(id, this.placed));
+    const step = only < 0 ? Solver.step(cand, types, n) : null;
+    if (step) {
+      step.cells.forEach(i => this.marks.add(i)); this.persist();
+      const where = cand[step.by].length > 1 ? `every open ${View.names[step.by]} square (outlined)` : `the ${name(step.by)} (outlined)`;
+      return {text: `Crossed ${step.cells.length}: a ${name(step.id)} there would clash with ${where}.`, show: cand[step.by]};
+    }
+    const i = cand[only][0];
+    this.place(i, only);
+    return {text: `The ${name(only)} had one square left, so I placed it.`, show: [i]};
   }
 }
 
@@ -487,8 +583,8 @@ const View = {
     Generator.shuffle(set, Generator.rng(level * 104729));
     this.names = set.map(c => c[0]); this.colors = set.map(c => c[1]); this.ink = set.map(c => c[2]);
   },
-  piece(t, fill, x, y, s, extra = '') {
-    return `<use href="#p${t}" x="${x}" y="${y}" width="${s}" height="${s}" fill="${fill}" stroke="#fff" stroke-width="1.800" stroke-linejoin="round" class="pc ${extra}"/>`;
+  piece(t, fill, x, y, s, extra = '', skin = Skins.current('piece')) {
+    return `<use href="#p${t}" x="${x}" y="${y}" width="${s}" height="${s}" fill="${fill}" stroke="${skin.edge}" stroke-width="1.800" stroke-linejoin="round" style="filter:${skin.glow || 'none'}" class="pc ${extra}"/>`;
   },
   tiles(map, n, intro) {                       // rounded tiles, bridged so each region reads as one blob
     const S = this.S, rect = (x, y, w, h, fill, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
@@ -519,16 +615,18 @@ const View = {
       const [x, y] = this.xy(i, n), dead = g.puzzle.answer.get(i) !== t ? ' dead' : '';
       top += this.piece(t, this.ink[map[i]], x + 8, y + 8, S - 16, (i === fresh ? 'drop' : '') + dead);
     }
+    for (const i of this.why || []) { const [x, y] = this.xy(i, n); top += `<rect class="why" x="${x + 9}" y="${y + 9}" width="${S - 18}" height="${S - 18}" rx="18"/>`; }
     const [cx, cy] = this.xy(cursor, n);
     top += `<rect class="sel" x="${cx + 7}" y="${cy + 7}" width="${S - 14}" height="${S - 14}" rx="22"/>`;
     if (this.goal >= 0) { const [gx, gy] = this.xy(this.goal, n); top += `<rect class="goal" x="${gx + 6}" y="${gy + 6}" width="${S - 12}" height="${S - 12}" rx="22"/>`; }
     const b = $('board');
     b.setAttribute('viewBox', `-8 -8 ${n * S + 16} ${n * S + 16}`);
-    b.innerHTML = rect(-8, -8, n * S + 16, n * S + 16, '#1a0f24', 32) + tiles + top + hits;
+    b.innerHTML = rect(-8, -8, n * S + 16, n * S + 16, Skins.current('board').frame, 32) + tiles + top + hits;
   },
   hud(g) {
     const s = g.save;
-    $('level').textContent = `Level ${s.level}` + (s.stars[s.level] ? ' ' + '★'.repeat(s.stars[s.level]) : '');
+    const mood = s.level === 1 ? '' : s.level % 5 === 0 ? ' · Breather' : ['', ' · Gentle', ' · Clever', ' · Royal'][g.puzzle.limit];
+    $('level').textContent = `Level ${s.level}` + mood + (s.stars[s.level] ? ' ' + '★'.repeat(s.stars[s.level]) : '');
     $('hint').disabled = g.won;
     $('inv').innerHTML = g.inv.type.map((t, id) => {
       const left = g.inv.left(id, g.placed);
@@ -745,7 +843,11 @@ setInterval(() => {                            // the clock only runs while you 
   if ($('menu').hidden === false || game.won || building || document.hidden || document.querySelector('dialog[open]')) return;
   game.save.time++; game.persist(); stats();
 }, 1000);
-function refresh(fresh) { stats(); View.paint(game.save.level); if (!game.inv.left(game.tool, game.placed)) game.tool = Math.max(0, game.inv.next(game.placed)); View.board(game, cursor, fresh); View.hud(game); Tutorial.render(game); }
+function theme() {
+  const t = Skins.current('board');
+  document.body.style.background = `radial-gradient(circle at 50% 0,${t.sky},${t.deep} 70%) fixed`;
+}
+function refresh(fresh) { theme(); stats(); View.paint(game.save.level); if (!game.inv.left(game.tool, game.placed)) game.tool = Math.max(0, game.inv.next(game.placed)); View.board(game, cursor, fresh); View.hud(game); Tutorial.render(game); }
 let nextTimer = 0;
 function finishCheck() {
   if (!game.won) return;
@@ -777,7 +879,7 @@ function reward(i) {
 }
 function put(i) {                              // double click: place, or remove a piece
   if (!Tutorial.allows('put', i)) return;
-  cursor = i;
+  cursor = i; View.why = null;
   if (game.placed.has(i)) { const t = game.placed.get(i); game.remove(i); Sound.play('remove'); refresh(); game.tool = game.puzzle.map[i]; View.hud(game); View.leave(i, t, View.ink[game.tool], game.puzzle.n); say('Piece returned to your tray.'); return; }
   game.fresh = !game.save.stars[game.save.level];
   const error = game.place(i, game.tool);
@@ -793,7 +895,7 @@ function put(i) {                              // double click: place, or remove
 }
 function cross(i) {                            // single click: toggle an X note
   if (!Tutorial.allows('cross', i)) return;
-  cursor = i; game.toggleMark(i); Tutorial.did('cross'); if (game.marks.has(i)) View.newMark = i; Sound.play('select'); refresh();
+  cursor = i; View.why = null; game.toggleMark(i); Tutorial.did('cross'); if (game.marks.has(i)) View.newMark = i; Sound.play('select'); refresh();
 }
 // Own double-tap detection: the board is redrawn after the first click, which breaks native dblclick.
 let last = {i: -1, time: 0};
@@ -818,7 +920,7 @@ function go(level) {
   combo = 0;                           // let the message paint before a slow generate
   if (building) return;
   building = true; say('Building the board…');
-  setTimeout(() => { game.load(level); cursor = 0; say(''); View.intro = true; refresh(); building = false; }, 30);
+  setTimeout(() => { View.why = null; game.load(level); cursor = 0; say(''); View.intro = true; refresh(); building = false; }, 30);
 }
 
 addEventListener('pointerdown', () => Sound.init(game.save));
@@ -844,7 +946,7 @@ const cellAt = (x, y) => { const i = document.elementFromPoint(x, y)?.dataset.i;
 function paintMark(i) {
   if (!Tutorial.allows('cross', i) || game.placed.has(i) || game.marks.has(i) !== stroke.erase) return;
   if (stroke.erase) game.marks.delete(i); else { game.marks.add(i); View.newMark = i; }
-  cursor = i; game.persist(); Sound.play('select'); refresh();
+  cursor = i; View.why = null; game.persist(); Sound.play('select'); refresh();
 }
 $('board').addEventListener('pointerdown', e => {
   const i = cellAt(e.clientX, e.clientY);
@@ -883,8 +985,8 @@ addEventListener('pointerup', e => {
 });
 $('inv').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(+b.dataset.t); });
 const ui = (id, fn) => $(id).addEventListener('click', () => { Sound.init(game.save); Sound.play('ui'); fn(); });
-ui('reset', () => { game.reset(); if (game.save.level === 1) Tutorial.restart(); say('Board cleared and hearts refilled. '); refresh(); });
-ui('hint', () => { if (!Tutorial.allows('hint')) return; const text = game.hint(); game.persist(); refresh(); if (text) say(text); finishCheck(); });
+ui('reset', () => { View.why = null; game.reset(); if (game.save.level === 1) Tutorial.restart(); say('Board cleared and hearts refilled. '); refresh(); });
+ui('hint', () => { if (!Tutorial.allows('hint')) return; const tip = game.hint(); if (!tip) return; View.why = tip.show; game.persist(); refresh(); say(tip.text); finishCheck(); });
 ui('opts', () => $('dOpts').showModal());
 for (const [id, key] of [['vMusic','music'], ['vSfx','sfx']]) {
   $(id).value = game.save[key];
@@ -894,8 +996,40 @@ for (const [id, key] of [['vMusic','music'], ['vSfx','sfx']]) {
 // ---------- Main menu ----------
 const mainEl = document.querySelector('main');
 const art = (t, style = '') => `<svg viewBox="0 0 45 45" style="${style}" aria-hidden="true">${View.piece(t, {R:'#d9202e', N:'#7b2fbf', Q:'#1650d0', K:'#d99a00', B:'#14752f', P:'#4a4a58'}[t], 0, 0, 45)}</svg>`;
-$('hero').innerHTML = ['R','N','Q','K','B'].map((t, i) => art(t, `animation-delay:${i * .2}s`)).join('');
-$('sky').innerHTML = Array.from({length: 14}, (_, i) => art('KQRBNP'[i % 6], `left:${i * 7}%;animation-duration:${14 + i * 7 % 11}s;animation-delay:-${i * 3 % 17}s`)).join('');
+function decorate() {
+  theme();
+  $('hero').innerHTML = ['R','N','Q','K','B'].map((t, i) => art(t, `animation-delay:${i * .2}s`)).join('');
+  $('sky').innerHTML = Array.from({length: 14}, (_, i) => art('KQRBNP'[i % 6], `left:${i * 7}%;animation-duration:${14 + i * 7 % 11}s;animation-delay:-${i * 3 % 17}s`)).join('');
+}
+decorate();
+// ---------- Skin shop ----------
+let buying = '';                               // first tap arms a purchase, second tap pays
+function shop(note = '') {
+  const s = game.save;
+  const list = kind => Object.entries(Skins[kind]).map(([id, k]) => {
+    const key = `${kind}:${id}`, on = s[kind + 'Skin'] === id;
+    const state = on ? 'Equipped' : Skins.owns(s, kind, id) ? 'Owned' : buying === key ? 'Tap again to buy' : `${k.cost} coins`;
+    const look = kind === 'piece' ? `<svg viewBox="0 0 45 45" aria-hidden="true">${View.piece('Q', '#1650d0', 0, 0, 45, '', k)}</svg>`
+      : `<svg viewBox="0 0 45 45" aria-hidden="true"><rect x="2" y="2" width="41" height="41" rx="12" fill="${k.sky}" stroke="${k.frame}" stroke-width="5"/></svg>`;
+    return `<button data-k="${kind}" data-id="${id}" aria-pressed="${on}">${look}<b>${k.name}</b><small>${state}</small></button>`;
+  }).join('');
+  $('skinPieces').innerHTML = list('piece'); $('skinBoards').innerHTML = list('board');
+  $('purse').textContent = note || `You have ${s.coins} coins.`;
+}
+$('dSkins').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]');
+  if (!b) return;
+  const {k: kind, id} = b.dataset, s = game.save, key = `${kind}:${id}`, skin = Skins[kind][id];
+  let note = '';
+  if (!Skins.owns(s, kind, id)) {
+    if (s.coins < skin.cost) note = `${skin.name} needs ${skin.cost - s.coins} more coins.`;
+    else if (buying !== key) buying = key;
+    else { s.coins -= skin.cost; s.owned.push(key); buying = ''; }
+  }
+  if (Skins.owns(s, kind, id)) { s[kind + 'Skin'] = id; buying = ''; }
+  game.persist(); Sound.play('ui'); decorate(); shop(note);
+});
+$('dSkins').addEventListener('close', () => { buying = ''; showMenu(); refresh(); });
 function showMenu() {
   mainEl.hidden = true; $('menu').hidden = false; $('dWin').close();
   $('play').textContent = `Play level ${game.save.level + (game.won ? 1 : 0)}`;
@@ -921,6 +1055,7 @@ ui('home', showMenu); ui('wMenu', showMenu);
 ui('wNext', () => start(game.save.level + 1));
 ui('mHelp', () => $('dHelp').showModal());
 ui('mOpts', () => $('dOpts').showModal());
+ui('mSkins', () => { shop(); $('dSkins').showModal(); });
 ui('levels', () => {
   const s = game.save;
   $('grid').innerHTML = Array.from({length: Math.max(12, s.unlocked + 3)}, (_, i) => {
