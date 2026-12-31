@@ -100,7 +100,7 @@ main{width:100%}
 .inv button.glow::after{content:"";position:absolute;left:50%;bottom:100%;margin:0 0 8px -13px;border:13px solid transparent;border-top:18px solid #ffe500;border-bottom:0;pointer-events:none}
 @keyframes nudge{50%{box-shadow:0 0 6px 2px #ffe500}}
 #stage{display:flex;flex-direction:column;align-items:center;gap:10px}
-#board{margin:0;width:min(100%,max(220px,calc(100dvh - 345px)))}
+#board{margin:0;width:min(100%,max(220px,calc(100dvh - 310px)))}
 main:has(#tut:not([hidden])) #board{width:min(100%,max(200px,calc(100dvh - 440px)))}
 #side{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:640px}
 .inv{flex-wrap:nowrap;gap:6px;width:100%}
@@ -114,7 +114,7 @@ dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 @media(orientation:landscape) and (min-width:600px){
  main{--side:clamp(220px,28vw,340px)}
  #stage{flex-direction:row;justify-content:center;gap:24px}
- #board{width:max(220px,min(calc(100dvh - 195px),calc(100vw - var(--side) - 60px)))}
+ #board{width:max(220px,min(calc(100dvh - 160px),calc(100vw - var(--side) - 60px)))}
  main:has(#tut:not([hidden])) #board{width:max(200px,min(calc(100dvh - 290px),calc(100vw - var(--side) - 60px)))}
  #side{width:var(--side)}
  .inv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -125,15 +125,6 @@ dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
  .inv button{height:56px}
  .stats{margin:0}#msg{margin:2px 0;font-size:14px}#tut{font-size:14px;margin:2px auto}
 }
-#nextLine{margin:4px 0;text-align:center;font-weight:bold;font-size:18px;min-height:1.5em}
-.target{fill:none;pointer-events:none}
-.ping{animation:ping 1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-@keyframes ping{50%{transform:scale(1.1)}}
-.tag{fill:#24182f;stroke:#fff;stroke-width:3;pointer-events:none}
-.tagText{fill:#fff;font:bold 17px var(--font);text-anchor:middle;pointer-events:none}
-.inv button.next{position:relative;outline:5px solid #fff;outline-offset:2px}
-.inv button.next::after{content:"NEXT";position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#24182f;color:#fff;border:2px solid #fff;border-radius:99px;font:bold 11px/1.4 var(--font);padding:0 7px}
-.inv.guide button:not(.next){opacity:.45}
 #board:not(:focus-visible) .sel{display:none}
 h2,h3{font-family:var(--font)}
 @media(max-width:430px){header{flex-wrap:nowrap}#level{font-size:19px}.tools button{padding:6px 10px}}
@@ -166,7 +157,6 @@ h2,h3{font-family:var(--font)}
  <div class="row stats"><span id="hearts" role="img"></span><strong id="coins"></strong><strong id="score"></strong><strong id="clock"></strong></div>
  <div id="tut" hidden aria-live="polite"><p id="tutText"></p><div class="row"><button id="tutSkip">Skip tutorial</button></div></div>
  <p id="msg" aria-live="polite"></p>
- <p id="nextLine" aria-live="polite" hidden></p>
  <div id="stage">
   <svg id="board" tabindex="0" role="application" aria-label="Puzzle board. Arrows move, Enter places or removes, X crosses."></svg>
   <div id="side"><div class="row inv" id="inv"></div><button id="hint">Hint</button></div>
@@ -175,7 +165,6 @@ h2,h3{font-family:var(--font)}
 <dialog id="dHelp">
  <h2>How to play</h2>
  <p>Place every piece from your tray. Each piece goes on the region of its own color, red on red, and no piece may attack another. A wrong or attacking placement costs a heart; lose all three and the board starts over. Reset clears the board and refills your hearts. Beating a level for the first time earns coins, with a bonus for no mistakes and no hints. Coins buy skins and hints, and a hint shows the next step and why. No guessing is needed: cross out any square that would leave another color with nowhere to go. Start with a color that has one square, or a rook or queen line. Correct moves within 8 seconds build a combo worth more points, and fast, flawless wins earn a bonus. Pawns attack diagonally upward.</p>
- <p>The square marked NEXT shows where the next piece goes: tap it once to place it.</p>
  <p>To play by hand, pick a piece in the tray. Tap or click a square once to cross it with an X, drag across squares to cross several (start on an X to erase), double-tap or double-click to place or remove a piece, or drag a piece from the tray. Keys: 1 to 7 pick, arrows move, Enter places, X crosses.</p>
  <form method="dialog"><button>Close</button></form>
 </dialog>
@@ -406,12 +395,16 @@ const Economy = {levelReward: 50, flawlessReward: 25, hintCost: 20};  // rewards
 // Blend two #rrggbb colours; k is how much of `b` goes in.
 const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 const Skins = {
-  piece: {                                     // ids are stored in saves; only the looks and names change
+  piece: {                                     // ids are stored in saves, so never reuse or rename one
     classic: {name: 'Classic', cost: 0, body: c => c, edge: () => '#ffffff', width: 1.6},
-    story: {name: 'Light', cost: 150, body: c => mix(c, '#ffffff', .5), edge: c => mix(c, '#000000', .6), width: 2},
-    sakura: {name: 'Dark', cost: 250, body: c => mix(c, '#000000', .5), edge: () => '#ffffff', width: 1.8},
-    gold: {name: 'Porcelain', cost: 350, body: c => mix(c, '#ffffff', .86), edge: c => c, width: 2.6},
-    neon: {name: 'Obsidian', cost: 450, body: c => mix(c, '#000000', .8), edge: c => mix(c, '#ffffff', .4), width: 2.6}
+    story: {name: 'Storybook', cost: 150, body: c => c, edge: () => '#24182f', width: 2.2},
+    sakura: {name: 'Sakura', cost: 250, body: c => mix(c, '#ff8fc0', .4), edge: () => '#ffd1e3', width: 2.6},
+    gold: {name: 'Royal gold', cost: 350, body: c => mix(c, '#000000', .15), edge: () => '#ffd34d', width: 2.6},
+    neon: {name: 'Neon', cost: 450, body: c => mix(c, '#ffffff', .2), edge: () => '#00e5ff', width: 2.4},
+    light: {name: 'Light', cost: 150, body: c => mix(c, '#ffffff', .5), edge: c => mix(c, '#000000', .6), width: 2},
+    dark: {name: 'Dark', cost: 200, body: c => mix(c, '#000000', .5), edge: () => '#ffffff', width: 1.8},
+    porcelain: {name: 'Porcelain', cost: 300, body: c => mix(c, '#ffffff', .86), edge: c => c, width: 2.6},
+    obsidian: {name: 'Obsidian', cost: 400, body: c => mix(c, '#000000', .8), edge: c => mix(c, '#ffffff', .4), width: 2.6}
   },
   board: {
     plum: {name: 'Plum', cost: 0, frame: '#1a0f24', sky: '#4a2f66', deep: '#1b1126'},
@@ -521,23 +514,10 @@ class Game {
     }
     if (Array.isArray(this.save.marks)) for (const i of this.save.marks) if (Number.isInteger(i) && i >= 0 && i < this.puzzle.n ** 2 && !this.placed.has(i)) this.marks.add(i);
     this.won = this.placed.size === this.puzzle.n;
-    this.pickNext();
+    this.pickTool();
     this.persist();
   }
-  // The unplaced colour with the fewest safe squares left. Its square comes from the answer.
-  nextMove() {
-    if (this.won) return null;
-    const {n, map, answer} = this.puzzle, types = this.inv.type;
-    let best = null;
-    for (const [cell] of answer) {
-      const id = map[cell];
-      if (!this.inv.left(id, this.placed)) continue;
-      const open = map.filter((v, c) => v === id && ![...this.placed].some(([j, u]) => Chess.clash(types[id], c, u, j, n))).length;
-      if (!best || open < best.open || (open === best.open && id < best.id)) best = {id, cell, open};
-    }
-    return best;
-  }
-  pickNext() { this.tool = this.nextMove()?.id ?? 0; }
+  pickTool() { this.tool = Math.max(0, this.inv.type.findIndex((_, id) => this.inv.left(id, this.placed))); }
   persist() { this.save.placed = [...this.placed]; this.save.marks = [...this.marks]; Store.save(this.save); }
   check(i, id) {                                // null = legal
     const {n, map} = this.puzzle, t = this.inv.type[id];
@@ -551,7 +531,7 @@ class Game {
   }
   fail() {                                     // lose a heart; returns true when the round is lost
     if (++this.save.fails < 3) { this.persist(); return false; }
-    this.placed.clear(); this.marks.clear(); this.save.fails = 0; this.save.time = 0; this.pickNext(); this.persist();
+    this.placed.clear(); this.marks.clear(); this.save.fails = 0; this.save.time = 0; this.pickTool(); this.persist();
     return true;
   }
   toggleMark(i) { if (this.placed.has(i)) return; if (!this.marks.delete(i)) this.marks.add(i); this.persist(); }
@@ -561,7 +541,7 @@ class Game {
     if (error) return error;
     if (this.puzzle.answer.get(i) !== this.inv.type[id]) return {why:'Wrong square for that piece.', from:[], cost:true};
     this.placed.set(i, this.inv.type[id]); this.marks.delete(i);
-    this.pickNext();
+    this.pickTool();
     if (this.placed.size === this.puzzle.n) this.win();
     this.persist();
     return null;
@@ -578,7 +558,7 @@ class Game {
     s.stars[s.level] = Math.max(stars, s.stars[s.level] || 0);
     s.unlocked = Math.max(s.unlocked, s.level + 1);
   }
-  reset() { if (this.won) this.save.time = 0; this.save.fails = 0; if (this.won) this.save.mistakes = []; this.placed.clear(); this.marks.clear(); this.won = false; this.pickNext(); this.persist(); }
+  reset() { if (this.won) this.save.time = 0; this.save.fails = 0; if (this.won) this.save.mistakes = []; this.placed.clear(); this.marks.clear(); this.won = false; this.pickTool(); this.persist(); }
   hint() {                                     // gives the next logical step and says why
     if (this.won) return null;
     if (this.save.coins < Economy.hintCost) return {text: `A hint costs ${Economy.hintCost} coins and you have ${this.save.coins}. Beat a new level to earn more.`};
@@ -619,10 +599,10 @@ const View = {
   piece(t, fill, x, y, s, extra = '', skin = Skins.current('piece')) {
     return `<use href="#p${t}" x="${x}" y="${y}" width="${s}" height="${s}" fill="${skin.body(fill)}" stroke="${skin.edge(fill)}" stroke-width="${skin.width}" stroke-linejoin="round" class="pc ${extra}"/>`;
   },
-  tiles(map, n, intro, focus = -1) {                       // rounded tiles, bridged so each region reads as one blob
+  tiles(map, n, intro) {                       // rounded tiles, bridged so each region reads as one blob
     const S = this.S, rect = (x, y, w, h, fill, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
     return map.map((id, i) => {
-      const [x, y] = this.xy(i, n), c = focus < 0 || id === focus ? this.colors[id] : mix(this.colors[id], '#1a0f24', .42);
+      const [x, y] = this.xy(i, n), c = this.colors[id];
       const right = i % n < n - 1 && map[i + 1] === id, down = i + n < n * n && map[i + n] === id;
       let out = intro ? `<g class="tile" style="animation-delay:${(i % n + (i / n | 0)) * 45}ms">` : '<g>';
       out += rect(x + 4, y + 4, S - 8, S - 8, c, 24);
@@ -637,12 +617,11 @@ const View = {
     this.intro = false; this.newMark = -1;
     let tiles = '', top = '', hits = '';
     const rect = (x, y, w, h, fill, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
-    const move = Tutorial.active() ? null : g.nextMove();
-    tiles = this.tiles(map, n, intro, move ? move.id : -1);
+    tiles = this.tiles(map, n, intro);
     map.forEach((id, i) => {
       const [x, y] = this.xy(i, n);
       if (this.reach?.(i)) top += `<rect x="${x + 10}" y="${y + 10}" width="${S - 20}" height="${S - 20}" rx="16" fill="#ff2c8a" opacity=".4"/>`;
-      if (g.marks.has(i) && i !== move?.cell) top += `<path class="x ${i === newMark ? 'draw' : ''}" d="M${x + 32} ${y + 32}l36 36m0-36l-36 36"/>`;
+      if (g.marks.has(i)) top += `<path class="x ${i === newMark ? 'draw' : ''}" d="M${x + 32} ${y + 32}l36 36m0-36l-36 36"/>`;
       hits += `<rect class="cell" data-i="${i}" x="${x}" y="${y}" width="${S}" height="${S}" fill="transparent"/>`;
     });
     for (const [i, t] of g.placed) {
@@ -650,13 +629,6 @@ const View = {
       top += this.piece(t, this.ink[map[i]], x + 8, y + 8, S - 16, (i === fresh ? 'drop' : '') + dead);
     }
     for (const i of this.why || []) { const [x, y] = this.xy(i, n); top += `<rect class="why" x="${x + 9}" y="${y + 9}" width="${S - 18}" height="${S - 18}" rx="18"/>`; }
-    if (move) {
-      const [x, y] = this.xy(move.cell, n);
-      const box = (color, width) => `<rect class="target" x="${x + 7}" y="${y + 7}" width="${S - 14}" height="${S - 14}" rx="22" stroke="${color}" stroke-width="${width}"/>`;
-      top += `<g opacity=".55">${this.piece(g.inv.type[move.id], this.ink[move.id], x + 18, y + 10, S - 36)}</g>`
-        + `<g class="ping">${box('#24182f', 12)}${box('#ffffff', 5)}</g>`
-        + `<rect class="tag" x="${x + 18}" y="${y + S - 33}" width="${S - 36}" height="26" rx="13"/><text class="tagText" x="${x + S / 2}" y="${y + S - 13}">NEXT</text>`;
-    }
     const [cx, cy] = this.xy(cursor, n);
     top += `<rect class="sel" x="${cx + 7}" y="${cy + 7}" width="${S - 14}" height="${S - 14}" rx="22"/>`;
     if (this.goal >= 0) { const [gx, gy] = this.xy(this.goal, n); top += `<rect class="goal" x="${gx + 6}" y="${gy + 6}" width="${S - 12}" height="${S - 12}" rx="22"/>`; }
@@ -669,13 +641,9 @@ const View = {
     const mood = s.level === 1 ? '' : s.level % 5 === 0 ? ' · Breather' : ['', ' · Gentle', ' · Clever', ' · Royal'][g.puzzle.limit];
     $('level').textContent = `Level ${s.level}` + mood + (s.stars[s.level] ? ' ' + '★'.repeat(s.stars[s.level]) : '');
     $('hint').disabled = g.won;
-    const move = Tutorial.active() ? null : g.nextMove();
-    $('nextLine').hidden = !move;
-    if (move) $('nextLine').textContent = `Next: ${this.names[move.id]} ${Chess.names[g.inv.type[move.id]]}. Tap the square marked NEXT.`;
-    $('inv').classList.toggle('guide', !!move);
     $('inv').innerHTML = g.inv.type.map((t, id) => {
       const left = g.inv.left(id, g.placed);
-      return `<button data-t="${id}" class="${move?.id === id ? 'next' : ''}" style="background:${this.colors[id]};color:#24182f" aria-pressed="${id === g.tool}" aria-label="${this.names[id]} ${Chess.names[t]}" ${left ? '' : 'disabled'}><svg viewBox="0 0 45 45">${this.piece(t, this.ink[id], 0, 0, 45)}</svg></button>`;
+      return `<button data-t="${id}" style="background:${this.colors[id]};color:#24182f" aria-pressed="${id === g.tool}" aria-label="${this.names[id]} ${Chess.names[t]}" ${left ? '' : 'disabled'}><svg viewBox="0 0 45 45">${this.piece(t, this.ink[id], 0, 0, 45)}</svg></button>`;
     }).join('');
   },
   conflict(i, from, n) {
@@ -725,7 +693,7 @@ const Narrator = {
       const clip = this.clip = new Audio(Voice.folder + encodeURIComponent(file) + Voice.exts[k]);
       clip.volume = game.save.sfx;
       clip.addEventListener('ended', finish);
-      clip.addEventListener('error', () => { clearInterval(this.timer); load(k + 1); });
+      clip.addEventListener('error', () => { if (token !== this.token) return; clearInterval(this.timer); load(k + 1); });
       clip.play().then(() => {
         if (token !== this.token) return;
         this.timer = setInterval(() => { if (clip.duration > 0) show(clip.currentTime / clip.duration); }, 40);
@@ -737,7 +705,7 @@ const Narrator = {
 
 // ---------- Tutorial (level 1): the player solves the real board, one guided move at a time ----------
 const Tutorial = {
-  step: 0, shown: -1, ready: false, list: null,
+  step: 0, shown: -1, list: null,
   steps() {
     if (this.list) return this.list;
     const {map, answer} = game.puzzle;
@@ -772,15 +740,27 @@ const Tutorial = {
     if (game.save.level === 1 && !game.won) { game.placed.clear(); game.marks.clear(); game.persist(); }
   },
   next() { this.step++; refresh(); },
-  allows(kind, v) {                            // only the asked-for action works, after the line finishes
-    const now = this.now();
-    if (!now) return true;
-    if (!this.ready) return false;
-    const m = now.move;
-    if (now.need === 'choose') return kind === 'choose' && v === m.id;
-    if (now.need === 'put') return (kind === 'choose' && v === m.id) || ((kind === 'cross' || kind === 'put') && v === m.cell && game.tool === m.id);
-    if (now.need === 'cross') return kind === 'cross' && v === this.crossCell(m);
-    return false;
+  allows(kind, v) {                            // the asked-for action works at any time and cuts the voice off
+    if (!this.active()) return true;
+    const list = this.steps(), at = list.findIndex((line, k) => k >= this.step && line.need);
+    const {need, move: m} = list[at];
+    const ok = need === 'choose' ? kind === 'choose' && v === m.id
+      : need === 'put' ? (kind === 'choose' && v === m.id) || ((kind === 'cross' || kind === 'put') && v === m.cell && game.tool === m.id)
+      : kind === 'cross' && v === this.crossCell(m);
+    if (ok) this.skipTo(at);
+    return ok;
+  },
+  skipTo(at) {                                 // skipped lines still leave their X marks and progress behind
+    if (at === this.step) return;
+    Narrator.stop();
+    const list = this.steps(), taughtAt = list.length - 4;
+    for (const line of list.slice(this.step, at)) if (line.mark) this.crossOut(line.mark);
+    if (this.step <= taughtAt && at > taughtAt) game.save.taught = true;
+    this.step = at; game.persist();
+  },
+  crossOut(m) {
+    const n = game.puzzle.n;
+    for (let i = 0; i < n * n; i++) if (!game.placed.has(i) && Chess.attacks(m.t, m.cell, i, n)) game.marks.add(i);
   },
   crossCell(m) { return [...Array(game.puzzle.n ** 2).keys()].find(i => Chess.attacks(m.t, m.cell, i, game.puzzle.n)); },
   did(kind) { if (this.now()?.need !== kind) return false; Narrator.stop(); this.step++; return true; },
@@ -791,12 +771,12 @@ const Tutorial = {
     if (!now) { $('inv').classList.remove('teach'); Narrator.stop(); this.shown = -1; return; }
     $('tutSkip').hidden = !g.save.taught;
     const fresh = this.shown !== this.step;
-    if (fresh) { this.shown = this.step; this.ready = false; }
+    if (fresh) this.shown = this.step;
     const n = g.puzzle.n, {move: m, reach, mark} = now;
-    if (fresh && mark) { for (let i = 0; i < n * n; i++) if (!g.placed.has(i) && Chess.attacks(mark.t, mark.cell, i, n)) g.marks.add(i); g.persist(); }
+    if (fresh && mark) { this.crossOut(mark); g.persist(); }
     if (reach) View.reach = i => Chess.attacks(reach.t, reach.cell, i, n);
-    if (this.ready && now.need === 'put') View.goal = m.cell;
-    if (this.ready && now.need === 'cross') View.goal = this.crossCell(m);
+    if (now.need === 'put') View.goal = m.cell;
+    if (now.need === 'cross') View.goal = this.crossCell(m);
     if (now.demo) this.demo(now.demo); else View.board(g, cursor);
     const take = now.need === 'choose' || now.need === 'put';
     $('inv').classList.toggle('teach', take || !!now.demo);
@@ -804,8 +784,7 @@ const Tutorial = {
     if (now.demo) $('inv').insertAdjacentHTML('beforeend', `<button class="glow" style="background:#fff0a8" aria-label="Pawn"><svg viewBox="0 0 45 45">${View.piece(now.demo, '#5a1d9e', 0, 0, 45)}</svg></button>`);
     if (!fresh) return;
     Narrator.say(now.file, now.text, () => {
-      this.ready = true;
-      if (now.need) return refresh();
+      if (now.need) return;
       if (this.step === this.steps().length - 4) { g.save.taught = true; g.persist(); }
       this.next();
     });
@@ -875,6 +854,7 @@ View.paint(1);
 const game = new Game();
 let cursor = 0;
 const say = text => $('msg').textContent = text;
+const CONTROLS = 'Tap to cross out. Double-tap to place.';
 const fmt = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
 const Hearts = {
   full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff4d79" stroke="#ffd1e3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 6.00019C10.2006 3.90317 7.19377 3.2551 4.93923 5.17534C2.68468 7.09558 2.36727 10.3061 4.13778 12.5772C5.60984 14.4654 10.0648 18.4479 11.5249 19.7369C11.6882 19.8811 11.7699 19.9532 11.8652 19.9815C11.9483 20.0062 12.0393 20.0062 12.1225 19.9815C12.2178 19.9532 12.2994 19.8811 12.4628 19.7369C13.9229 18.4479 18.3778 14.4654 19.8499 12.5772C21.6204 10.3061 21.3417 7.07538 19.0484 5.17534C16.7551 3.2753 13.7994 3.90317 12 6.00019Z"/></svg>',
@@ -898,7 +878,7 @@ function theme() {
   const t = Skins.current('board');
   document.body.style.background = `radial-gradient(circle at 50% 0,${t.sky},${t.deep} 70%) fixed`;
 }
-function refresh(fresh) { theme(); stats(); View.paint(game.save.level); if (!game.inv.left(game.tool, game.placed)) game.pickNext(); View.board(game, cursor, fresh); View.hud(game); Tutorial.render(game); }
+function refresh(fresh) { theme(); stats(); View.paint(game.save.level); if (!game.inv.left(game.tool, game.placed)) game.pickTool(); View.board(game, cursor, fresh); View.hud(game); Tutorial.render(game); }
 let nextTimer = 0;
 function finishCheck() {
   if (!game.won) return;
@@ -949,14 +929,8 @@ function cross(i) {                            // single click: toggle an X note
   cursor = i; View.why = null; game.toggleMark(i); Tutorial.did('cross'); if (game.marks.has(i)) View.newMark = i; Sound.play('select'); refresh();
 }
 // Own double-tap detection: the board is redrawn after the first click, which breaks native dblclick.
-let last = {i: -1, time: 0}, guided = {i: -1, time: 0};
+let last = {i: -1, time: 0};
 function tap(i, time) {
-  if (i === guided.i && time - guided.time < 450) return;   // second half of a habitual double tap
-  const move = Tutorial.active() ? null : game.nextMove();
-  if (move && i === move.cell) {
-    guided = {i, time}; last = {i: -1, time: 0}; game.tool = move.id;
-    put(i); return;
-  }
   if (i === last.i && time - last.time < 350) {
     last = {i: -1, time: 0};
     if (!Tutorial.allows('put', i)) return;
@@ -977,7 +951,7 @@ function go(level) {
   combo = 0;                           // let the message paint before a slow generate
   if (building) return;
   building = true; say('Building the board…');
-  setTimeout(() => { View.why = null; game.load(level); cursor = 0; say(''); View.intro = true; refresh(); building = false; }, 30);
+  setTimeout(() => { View.why = null; game.load(level); cursor = 0; say(CONTROLS); View.intro = true; refresh(); building = false; }, 30);
 }
 
 addEventListener('pointerdown', () => Sound.init(game.save));
@@ -1001,9 +975,9 @@ addEventListener('keydown', e => {
 let stroke = null;
 const cellAt = (x, y) => { const i = document.elementFromPoint(x, y)?.dataset.i; return i === undefined ? null : +i; };
 function paintMark(i) {
-  if (!Tutorial.allows('cross', i) || game.placed.has(i) || game.marks.has(i) !== stroke.erase) return;
+  if (game.placed.has(i) || game.marks.has(i) !== stroke.erase || !Tutorial.allows('cross', i)) return;
   if (stroke.erase) game.marks.delete(i); else { game.marks.add(i); View.newMark = i; }
-  cursor = i; View.why = null; game.persist(); Sound.play('select'); refresh();
+  cursor = i; View.why = null; game.persist(); Tutorial.did('cross'); Sound.play('select'); refresh();
 }
 $('board').addEventListener('pointerdown', e => {
   const i = cellAt(e.clientX, e.clientY);
@@ -1099,7 +1073,7 @@ function start(level) {
   if (level === 1) Tutorial.restart();
   $('menu').hidden = true; mainEl.hidden = false; $('dLevels').close(); $('dWin').close();
   if (level !== game.save.level) go(level);
-  else { View.intro = true; refresh(); }
+  else { View.intro = true; refresh(); say(game.won ? '' : CONTROLS); }
 }
 ui('tutSkip', () => { Narrator.stop(); Tutorial.step = Tutorial.steps().length; refresh(); });
 ui('restart', () => { $('sure').hidden = false; });
@@ -1124,7 +1098,7 @@ ui('levels', () => {
 $('grid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { Sound.play('ui'); start(+b.dataset.l); } });
 showMenu();
 refresh();
-say(game.won ? 'Solved. Open Menu to play the next level.' : '');
+say(game.won ? 'Solved. Open Menu to play the next level.' : CONTROLS);
 </script>
 </body>
 </html>
