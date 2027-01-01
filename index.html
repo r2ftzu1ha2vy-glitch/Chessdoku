@@ -362,20 +362,25 @@ const Economy = {levelReward: 50, flawlessReward: 25, hintCost: 20};  // rewards
 const Checkmate = {every: 10, is(level) { return level % this.every === 0; }, lives(level) { return this.is(level) ? 1 : 3; }};
 
 // ---------- Skins ----------
-// Skins never change a piece's or region's colour identity, only the finish around it.
+// Piece skins recolour the piece body only; every skin shares the same border (see View.piece).
 // Blend two #rrggbb colours; k is how much of `b` goes in.
 const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+// Sakura swaps each region ink for its own pastel pink shade, lightest to darkest.
+const sakuraShades = {
+  '#d99a00': '#ffd6e7', '#d95b00': '#ffc2da', '#c8101e': '#ffadcc', '#14752f': '#f794bb',
+  '#4a4a58': '#e87ca7', '#1650d0': '#d26591', '#6c22b0': '#b9507b'
+};
 const Skins = {
   piece: {                                     // ids are stored in saves, so never reuse or rename one
-    classic: {name: 'Classic', cost: 0, body: c => c, edge: () => '#ffffff', width: 1.6},
-    story: {name: 'Storybook', cost: 150, body: c => c, edge: () => '#24182f', width: 2.2},
-    sakura: {name: 'Sakura', cost: 250, body: c => mix(c, '#ff8fc0', .4), edge: () => '#ffd1e3', width: 2.6},
-    gold: {name: 'Royal gold', cost: 350, body: c => mix(c, '#000000', .15), edge: () => '#ffd34d', width: 2.6},
-    neon: {name: 'Neon', cost: 450, body: c => mix(c, '#ffffff', .2), edge: () => '#00e5ff', width: 2.4},
-    light: {name: 'Light', cost: 150, body: c => mix(c, '#ffffff', .5), edge: c => mix(c, '#000000', .6), width: 2},
-    dark: {name: 'Dark', cost: 200, body: c => mix(c, '#000000', .5), edge: () => '#ffffff', width: 1.8},
-    porcelain: {name: 'Porcelain', cost: 300, body: c => mix(c, '#ffffff', .86), edge: c => c, width: 2.6},
-    obsidian: {name: 'Obsidian', cost: 400, body: c => mix(c, '#000000', .8), edge: c => mix(c, '#ffffff', .4), width: 2.6}
+    classic: {name: 'Classic', cost: 0, body: c => c},
+    story: {name: 'Storybook', cost: 150, body: c => mix(c, '#c9a06a', .45)},
+    sakura: {name: 'Sakura', cost: 250, body: c => sakuraShades[c] ?? '#f794bb'},
+    gold: {name: 'Royal gold', cost: 350, body: c => mix(c, '#ffc21a', .65)},
+    neon: {name: 'Neon', cost: 450, body: c => mix(c, '#00f0ff', .55)},
+    light: {name: 'Light', cost: 150, body: c => mix(c, '#ffffff', .5)},
+    dark: {name: 'Dark', cost: 200, body: c => mix(c, '#000000', .5)},
+    porcelain: {name: 'Porcelain', cost: 300, body: c => mix(c, '#ffffff', .7)},
+    obsidian: {name: 'Obsidian', cost: 400, body: c => mix(c, '#000000', .8)}
   },
   board: {
     plum: {name: 'Plum', cost: 0, frame: '#1a0f24', sky: '#4a2f66', deep: '#1b1126'},
@@ -570,7 +575,7 @@ const View = {
     this.names = set.map(c => c[0]); this.colors = set.map(c => c[1]); this.ink = set.map(c => c[2]);
   },
   piece(t, fill, x, y, s, extra = '', skin = Skins.current('piece')) {
-    return `<use href="#p${t}" x="${x}" y="${y}" width="${s}" height="${s}" fill="${skin.body(fill)}" stroke="${skin.edge(fill)}" stroke-width="${skin.width}" stroke-linejoin="round" class="pc ${extra}"/>`;
+    return `<use href="#p${t}" x="${x}" y="${y}" width="${s}" height="${s}" fill="${skin.body(fill)}" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round" class="pc ${extra}"/>`;
   },
   tiles(map, n, intro) {                       // rounded tiles, bridged so each region reads as one blob
     const S = this.S, rect = (x, y, w, h, fill, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
