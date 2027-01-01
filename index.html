@@ -164,7 +164,7 @@ h2,h3{font-family:var(--font)}
 </main>
 <dialog id="dHelp">
  <h2>How to play</h2>
- <p>Place every piece from your tray. Each piece goes on the region of its own color, red on red, and no piece may attack another. A wrong or attacking placement costs a heart; lose all three and the board starts over. Reset clears the board and refills your hearts. Beating a level for the first time earns coins, with a bonus for no mistakes and no hints. Coins buy skins and hints, and a hint shows the next step and why. No guessing is needed: cross out any square that would leave another color with nowhere to go. Start with a color that has one square, or a rook or queen line. Correct moves within 8 seconds build a combo worth more points, and fast, flawless wins earn a bonus. Pawns attack diagonally upward.</p>
+ <p>Place every piece from your tray. Each piece goes on the region of its own color, red on red, and no piece may attack another. A wrong or attacking placement costs a heart; lose all three and the board starts over. Reset clears the board and refills your hearts. Beating a level for the first time earns coins, with a bonus for no mistakes and no hints. Coins buy skins and hints, and a hint shows the next step and why. No guessing is needed. One color starts with a single square. After placing it, cross out every square where another piece would attack it or be attacked: some color is then down to one square. Repeat. Correct moves within 8 seconds build a combo worth more points, and fast, flawless wins earn a bonus. Pawns attack diagonally upward.</p>
  <p>To play by hand, pick a piece in the tray. Tap or click a square once to cross it with an X, drag across squares to cross several (start on an X to erase), double-tap or double-click to place or remove a piece, or drag a piece from the tray. Keys: 1 to 7 pick, arrows move, Enter places, X crosses.</p>
  <form method="dialog"><button>Close</button></form>
 </dialog>
@@ -215,28 +215,6 @@ const Regions = {
     if (c) out.push(i - 1); if (c < n - 1) out.push(i + 1);
     return out;
   },
-  isLine(cells, n) {                           // all in one row, or all in one column
-    return cells.every(i => (i / n | 0) === (cells[0] / n | 0)) || cells.every(i => i % n === cells[0] % n);
-  },
-  grow(seeds, n, rnd, fixed, shape, max = n * n) {  // flood fill; region `fixed` is exactly `shape`
-    const map = Array(n * n).fill(-1);
-    seeds.forEach((s, id) => map[s] = id);
-    shape.forEach(i => map[i] = fixed);
-    while (map.includes(-1)) {
-      const edge = [];
-      map.forEach((id, i) => { if (id >= 0 && id !== fixed) for (const j of this.neighbors(i, n)) if (map[j] < 0) edge.push([j, id]); });
-      if (!edge.length) return null;           // a pocket only the fixed region touches
-      // Usually feed the smallest region so no colour swallows the board.
-      const size = id => map.reduce((s, v) => s + (v === id), 0);
-      const open = edge.filter(e => size(e[1]) < max);
-      if (!open.length) return null;
-      const low = Math.min(...open.map(e => size(e[1])));
-      const pool = rnd(3) ? open.filter(e => size(e[1]) <= low + 1) : open;
-      const [j, id] = pool[rnd(pool.length)];
-      map[j] = id;
-    }
-    return map;
-  },
   connected(map, id, without, n) {            // is region `id` still one piece without that cell?
     const cells = map.flatMap((v, i) => v === id && i !== without ? [i] : []);
     if (!cells.length) return false;
@@ -248,7 +226,6 @@ const Regions = {
 
 // ---------- Puzzle solving ----------
 // One human rule: cross a square if a piece there would leave another colour with no square.
-// `limit` caps how many squares of that other colour a player ever has to check at once.
 const Solver = {
   // One elimination: the smallest colour that rules something out, and every square it rules out.
   step(cand, types, n, limit = 49) {
@@ -263,27 +240,6 @@ const Solver = {
       }
     }
     return best;
-  },
-  // Works in rounds: everything visible at once is removed together. `waves` is how long the chain
-  // of reasoning is, `effort` weighs each removal by how many squares had to be checked for it.
-  deduce(map, types, n, limit) {
-    const cand = types.map((_, id) => map.flatMap((v, i) => v === id ? [i] : []));
-    let waves = 0, effort = 0, narrow = 0;
-    for (;;) {
-      const cut = cand.map(list => new Map()), was = cand.map(list => list.slice());
-      was.forEach((list, id) => list.forEach(c => {
-        let best = 99;
-        was.forEach((other, o) => { if (o !== id && other.length <= limit && other.length < best && other.every(j => Chess.clash(types[id], c, types[o], j, n))) best = other.length; });
-        if (best < 99) cut[id].set(c, best);
-      }));
-      const found = cut.reduce((sum, m) => sum + m.size, 0);
-      if (!found) break;
-      waves++;
-      if (found < 2 && cand.some(l => l.length > 2)) narrow++;
-      cut.forEach((m, id) => { for (const k of m.values()) effort += k * k; cand[id] = cand[id].filter(c => !m.has(c)); });
-      if (cand.some(l => !l.length)) break;
-    }
-    return {cand, waves, effort, narrow, solved: cand.every(list => list.length === 1)};
   }
 };
 
@@ -303,12 +259,10 @@ const Generator = {
   spec(level) {
     const n = level < 7 ? 5 : level < 16 ? 6 : 7;
     const bags = n === 5 ? ['QRBNK', 'QQRNB', 'QRRBN', 'QRBNP'] : n === 6 ? ['QQRRBN', 'QQRBBK', 'QRRRBN', 'QQRRNP'] : ['QQQRRBN', 'QQQRRBK', 'QQQRBBN', 'QQRRRNP'];
-    const limit = level < 4 ? 1 : level < 16 ? 2 : 3;
     const breather = level % 5 === 0;          // every fifth level eases off
-    // Target effort climbs inside each board size and restarts a little lower when the board grows.
-    const base = level < 7 ? 14 + level * 5 : level < 16 ? 40 + (level - 7) * 7 : 70 + Math.min(level - 16, 30) * 4;
-    const share = n * n / (n === 5 ? 5 : n === 6 ? 6 : 7);
-    return {n, pieces: bags[(level - 1) % 4].split(''), limit, breather, target: Math.round(base * (breather ? .65 : 1)), max: Math.round(share * 1.6), min: 2};
+    // Which of the sampled boards to take, ranked easiest (0) to hardest (1).
+    const rank = breather ? .25 : Math.min(1, .5 + level * .03);
+    return {n, pieces: bags[(level - 1) % 4].split(''), breather, rank, min: 2, max: Math.round(n * n / bags[(level - 1) % 4].length * 1.8)};
   },
   seeds(pieces, n, rnd) {                      // random non-attacking layout: the intended answer
     const out = [];
@@ -321,63 +275,58 @@ const Generator = {
     });
     return go(0) ? out : null;
   },
-  candidate({n, pieces, limit, max, min}, single, rnd) {
+  // No-guess guarantee: the pieces get a hidden solving order. Apart from its answer, a region may only
+  // hold squares that clash with a piece earlier in that order. So the first region is a single square,
+  // and however many correct pieces are down, the earliest missing colour has exactly one open square.
+  candidate({n, pieces, min, max}, rnd) {
     const seeds = this.seeds(pieces, n, rnd);
     if (!seeds) return null;
-    // Opening clue. Early levels: one colour with a single square. Later: a short rook or queen line.
-    const majors = [...pieces.keys()].filter(k => 'RQ'.includes(pieces[k]));
-    const fixed = single ? rnd(pieces.length) : majors[rnd(majors.length)];
-    const shape = [seeds[fixed]];
-    if (!single) {
-      const d = rnd(2) ? 1 : n;
-      const next = [shape[0] - d, shape[0] + d].filter(i => i >= 0 && i < n * n && !seeds.includes(i) && Regions.isLine([...shape, i], n));
-      if (!next.length) return null;
-      shape.push(next[rnd(next.length)]);
+    const order = this.shuffle([...pieces.keys()], rnd);
+    const earlier = order.map((_, r) => order.slice(0, r));
+    const rank = pieces.map((_, id) => order.indexOf(id));
+    const hits = (j, id, c) => Chess.clash(pieces[id], c, pieces[j], seeds[j], n);
+    const allowed = (c, id) => earlier[rank[id]].some(j => hits(j, id, c));
+    const map = Array(n * n).fill(-1), size = pieces.map(() => 1);
+    seeds.forEach((s, id) => map[s] = id);
+    if (map.some((v, c) => v < 0 && !pieces.some((_, id) => allowed(c, id)))) return null;
+    for (let left = n * n - pieces.length; left; left--) {
+      const edge = [];
+      map.forEach((id, i) => { if (id >= 0 && size[id] < max) for (const j of Regions.neighbors(i, n)) if (map[j] < 0 && allowed(j, id)) edge.push([j, id]); });
+      if (!edge.length) return null;
+      const low = Math.min(...edge.map(e => size[e[1]]));
+      const pool = rnd(3) ? edge.filter(e => size[e[1]] <= low + 1) : edge;
+      const [j, id] = pool[rnd(pool.length)];
+      map[j] = id; size[id]++;
     }
-    const map = Regions.grow(seeds, n, rnd, fixed, shape, max);
-    if (!map) return null;
-    const size = id => map.reduce((s, v) => s + (v === id), 0);
-    const answer = new Map(seeds.map((s, k) => [s, pieces[k]]));
-    // Repair loop: while logic gets stuck, move one undecided square (never an answer square)
-    // into a neighbouring region, keeping region sizes in bounds, then reason again.
-    for (let step = 0; step < 50; step++) {
-      const found = Solver.deduce(map, pieces, n, limit);
-      if (found.solved) {
-        if (pieces.some((_, id) => id !== fixed && (size(id) < min || size(id) > max))) return null;
-        return {n, pieces, map, answer, limit, waves: found.waves, effort: found.effort, narrow: found.narrow};
+    if (size.some((v, id) => rank[id] && v < min)) return null;
+    // Difficulty: how many placed pieces must be read together to narrow each colour to one square.
+    let effort = 0;
+    for (const id of order.slice(1)) {
+      const decoys = map.flatMap((v, c) => v === id && c !== seeds[id] ? [c] : []);
+      const before = earlier[rank[id]];
+      let need = before.length;
+      for (let mask = 1; mask < 1 << before.length; mask++) {
+        const used = before.filter((_, k) => mask >> k & 1);
+        if (used.length < need && decoys.every(c => used.some(j => hits(j, id, c)))) need = used.length;
       }
-      const stuck = found.cand.filter(list => list.length > 1).flat().filter(i => !answer.has(i));
-      const moved = this.shuffle(stuck, rnd).some(i => {
-        const from = map[i];
-        if (from === fixed || size(from) <= min) return false;
-        return this.shuffle(Regions.neighbors(i, n), rnd).some(j => {
-          if (map[j] === from || map[j] === fixed || size(map[j]) >= max || !Regions.connected(map, from, i, n)) return false;
-          map[i] = map[j]; return true;
-        });
-      });
-      if (!moved) return null;
+      effort += need * need * 10 + decoys.length;
     }
-    return null;
+    return {n, pieces, map, answer: new Map(seeds.map((s, k) => [s, pieces[k]])), limit: n - 4, effort};
   },
   make(level) {
     if (level === 1) {
       const t = this.tutorial;
       return {n: t.n, pieces: t.pieces.slice(), map: t.map.slice(), answer: new Map(t.answer), limit: 1};
     }
-    const spec = this.spec(level), rnd = this.rng(level * 7919 + 2), single = level <= 3;
-    // Collect several fair boards and keep the one closest to this level's target difficulty.
-    let best = null, bestGap = Infinity;
-    for (let attempt = 0, found = 0; attempt < 6000 && found < 40; attempt++) {
-      // If a strict rule set is very unlucky for some level, loosen it a little and keep going.
-      const rules = attempt < 2500 || best ? spec : {...spec, limit: Math.min(3, spec.limit + 1), max: spec.max + 3, min: 1};
-      const p = this.candidate(rules, single, rnd);
-      if (!p) continue;
-      found++;
-      const gap = Math.abs(p.effort - spec.target) + p.narrow * 12;
-      if (gap < bestGap) { best = p; bestGap = gap; if (gap <= 3) break; }
+    const spec = this.spec(level), rnd = this.rng(level * 7919 + 3), found = [];
+    for (let attempt = 0; attempt < 60000 && found.length < 30; attempt++) {
+      // If a piece set is very unlucky for some level, allow bigger regions and keep going.
+      const p = this.candidate(attempt < 20000 || found.length ? spec : {...spec, max: spec.n * spec.n}, rnd);
+      if (p) found.push(p);
     }
-    if (!best) throw new Error('No fair puzzle found for level ' + level);
-    return best;
+    if (!found.length) throw new Error('No fair puzzle found for level ' + level);
+    found.sort((a, b) => a.effort - b.effort);
+    return found[Math.round(spec.rank * (found.length - 1))];
   }
 };
 
@@ -422,7 +371,7 @@ const Skins = {
 const Store = {
   key: 'realmOfTruce.v1',
   load() {
-    const d = {level:1, unlocked:1, music:.4, sfx:.7, placed:[], hints:0, fails:0, time:0, score:0, scored:[], best:{}, stars:{}, coins:-1, mistakes:[], taught:false, marks:[], owned:[], pieceSkin:'classic', boardSkin:'plum', gen:2};
+    const d = {level:1, unlocked:1, music:.4, sfx:.7, placed:[], hints:0, fails:0, time:0, score:0, scored:[], best:{}, stars:{}, coins:-1, mistakes:[], taught:false, marks:[], owned:[], pieceSkin:'classic', boardSkin:'plum', gen:3};
     try {
       const s = JSON.parse(localStorage.getItem(this.key)) || {};
       for (const k of ['level','unlocked','music','sfx','hints','fails','time','score','coins']) if (Number.isFinite(s[k])) d[k] = s[k];
@@ -440,8 +389,8 @@ const Store = {
         const id = s[kind + 'Skin'];
         if (Object.hasOwn(Skins[kind], id) && Skins.owns(d, kind, id)) d[kind + 'Skin'] = id;
       }
-      // Puzzles changed in generator 2: an unfinished board from the old one no longer fits.
-      if (s.gen !== 2 && d.level !== 1) Object.assign(d, {placed: [], marks: [], scored: [], mistakes: [], hints: 0, fails: 0, time: 0});
+      // Puzzles changed in generator 3: an unfinished board from the old one no longer fits.
+      if (s.gen !== 3 && d.level !== 1) Object.assign(d, {placed: [], marks: [], scored: [], mistakes: [], hints: 0, fails: 0, time: 0});
     } catch (e) { console.warn('Save unreadable or storage blocked', e); }
     // Saves from before coins existed get paid for the levels already beaten.
     if (d.coins < 0) d.coins = Object.values(d.stars).filter(Boolean).length * Economy.levelReward;
