@@ -130,6 +130,24 @@ h2,h3{font-family:var(--font)}
 @media(max-width:430px){header{flex-wrap:nowrap}#level{font-size:19px}.tools button{padding:6px 10px}}
 #hearts{display:inline-flex;gap:4px}
 #hearts svg{width:30px;height:30px}
+/* Polish: chunky buttons that press down, chips for the stats, a lifted board */
+button{background:linear-gradient(#51396f,#37264f);border:2px solid #8769b8;border-radius:16px;box-shadow:0 4px 0 #170c24,inset 0 1px 0 #ffffff30;text-shadow:0 1px 0 #0006}
+button:active:enabled{transform:translateY(3px);box-shadow:0 1px 0 #170c24,inset 0 1px 0 #ffffff30}
+button[aria-pressed=true],#play,#wNext,#mateRetry{background:linear-gradient(#ffd0e4,#ff9ac4);border-color:#ffe3ef;color:#2a1330;text-shadow:none;box-shadow:0 4px 0 #8e3561,inset 0 1px 0 #fff}
+.inv button{background-image:linear-gradient(#ffffffa0,#ffffff00 55%)!important;border:3px solid #ffffffb0;box-shadow:0 5px 0 #0000006b,inset 0 -4px 0 #0000001f}
+.inv button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 4px var(--accent),0 6px 0 4px #8e3561}
+.inv button:disabled{box-shadow:none;filter:saturate(.4)}
+.stats{gap:6px;font-size:16px}
+.stats>*{background:#0000003d;border:1px solid #ffffff24;border-radius:99px;padding:2px 9px;align-items:center;white-space:nowrap}
+#hearts svg{width:24px;height:24px}
+@media(max-width:430px){#level{font-size:17px;white-space:nowrap}.tools{gap:6px}}
+@media(max-width:360px){#level{white-space:normal;font-size:15px;min-width:0}.tools button{padding:6px 8px}}
+#board{border-radius:5%;box-shadow:0 14px 30px #0008}
+#board .pc{filter:drop-shadow(0 4px 1px #2a133066)}
+dialog{background:linear-gradient(#46315f,#2b1d40);box-shadow:0 20px 60px #000a}
+#grid button.mate{border-color:#ff4d79;background:linear-gradient(#7a2947,#4c1830)}
+main.mate #level{color:#ff8fab}
+main.mate #board{box-shadow:0 0 28px #ff4d7999}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 </style>
 </head>
@@ -164,7 +182,7 @@ h2,h3{font-family:var(--font)}
 </main>
 <dialog id="dHelp">
  <h2>How to play</h2>
- <p>Place every piece from your tray. Each piece goes on the region of its own color, red on red, and no piece may attack another. A wrong or attacking placement costs a heart; lose all three and the board starts over. Reset clears the board and refills your hearts. Beating a level for the first time earns coins, with a bonus for no mistakes and no hints. Coins buy skins and hints, and a hint shows the next step and why. No guessing is needed. One color starts with a single square. After placing it, cross out every square where another piece would attack it or be attacked: some color is then down to one square. Repeat. Correct moves within 8 seconds build a combo worth more points, and fast, flawless wins earn a bonus. Pawns attack diagonally upward.</p>
+ <p>Place every piece from your tray. Each piece goes on the region of its own color, red on red, and no piece may attack another. A wrong or attacking placement costs a heart; lose all three and the board starts over. Reset clears the board and refills your hearts. Every 10th level is a Checkmate: you have one life, and you can restart it as often as you like. Beating a level for the first time earns coins, with a bonus for no mistakes and no hints. Coins buy skins and hints, and a hint shows the next step and why. No guessing is needed. One color starts with a single square. After placing it, cross out every square it attacks: some color is then down to one square. Repeat. Correct moves within 8 seconds build a combo worth more points, and fast, flawless wins earn a bonus. Pawns attack diagonally upward.</p>
  <p>To play by hand, pick a piece in the tray. Tap or click a square once to cross it with an X, drag across squares to cross several (start on an X to erase), double-tap or double-click to place or remove a piece, or drag a piece from the tray. Keys: 1 to 7 pick, arrows move, Enter places, X crosses.</p>
  <form method="dialog"><button>Close</button></form>
 </dialog>
@@ -175,7 +193,8 @@ h2,h3{font-family:var(--font)}
  <form method="dialog"><button>Close</button></form>
 </dialog>
 <dialog id="dLevels"><h2>Choose a level</h2><div id="grid"></div><form method="dialog"><button>Close</button></form></dialog>
-<dialog id="dWin"><h2>Truce achieved!</h2><div id="stars"></div><p id="result" style="text-align:center"></p><div id="review"></div><p id="auto" style="text-align:center">Next level starts in a moment.</p><div class="row"><button id="wMenu">Menu</button><button id="wNext">Next level</button></div></dialog>
+<dialog id="dMate" aria-labelledby="mateTitle"><h2 id="mateTitle">Checkmate!</h2><p id="mateWhy"></p><p>That was your only life. The board has been reset.</p><div class="row"><button id="mateMenu">Menu</button><button id="mateRetry">Restart level</button></div></dialog>
+<dialog id="dWin"><h2 id="winTitle">Truce achieved!</h2><div id="stars"></div><p id="result" style="text-align:center"></p><div id="review"></div><p id="auto" style="text-align:center">Next level starts in a moment.</p><div class="row"><button id="wMenu">Menu</button><button id="wNext">Next level</button></div></dialog>
 <dialog id="dOpts">
  <h2>Settings</h2>
  <label>Music volume<input id="vMusic" type="range" min="0" max="1" step="0.05"></label>
@@ -259,9 +278,9 @@ const Generator = {
   spec(level) {
     const n = level < 7 ? 5 : level < 16 ? 6 : 7;
     const bags = n === 5 ? ['QRBNK', 'QQRNB', 'QRRBN', 'QRBNP'] : n === 6 ? ['QQRRBN', 'QQRBBK', 'QRRRBN', 'QQRRNP'] : ['QQQRRBN', 'QQQRRBK', 'QQQRBBN', 'QQRRRNP'];
-    const breather = level % 5 === 0;          // every fifth level eases off
+    const breather = level % 5 === 0 && !Checkmate.is(level);  // every fifth level eases off
     // Which of the sampled boards to take, ranked easiest (0) to hardest (1).
-    const rank = breather ? .25 : Math.min(1, .5 + level * .03);
+    const rank = Checkmate.is(level) ? 1 : breather ? .25 : Math.min(1, .5 + level * .03);
     return {n, pieces: bags[(level - 1) % 4].split(''), breather, rank, min: 2, max: Math.round(n * n / bags[(level - 1) % 4].length * 1.8)};
   },
   seeds(pieces, n, rnd) {                      // random non-attacking layout: the intended answer
@@ -276,15 +295,15 @@ const Generator = {
     return go(0) ? out : null;
   },
   // No-guess guarantee: the pieces get a hidden solving order. Apart from its answer, a region may only
-  // hold squares that clash with a piece earlier in that order. So the first region is a single square,
-  // and however many correct pieces are down, the earliest missing colour has exactly one open square.
+  // hold squares that a piece earlier in that order attacks. One-way on purpose: players cross out what
+  // placed pieces attack, so "the new piece would attack an old one" must never be needed.
   candidate({n, pieces, min, max}, rnd) {
     const seeds = this.seeds(pieces, n, rnd);
     if (!seeds) return null;
     const order = this.shuffle([...pieces.keys()], rnd);
     const earlier = order.map((_, r) => order.slice(0, r));
     const rank = pieces.map((_, id) => order.indexOf(id));
-    const hits = (j, id, c) => Chess.clash(pieces[id], c, pieces[j], seeds[j], n);
+    const hits = (j, id, c) => Chess.attacks(pieces[j], seeds[j], c, n);
     const allowed = (c, id) => earlier[rank[id]].some(j => hits(j, id, c));
     const map = Array(n * n).fill(-1), size = pieces.map(() => 1);
     seeds.forEach((s, id) => map[s] = id);
@@ -339,6 +358,9 @@ class Inventory {                              // one piece per region: its colo
 // ---------- Economy ----------
 const Economy = {levelReward: 50, flawlessReward: 25, hintCost: 20};  // rewards are paid on the first clear only
 
+// ---------- Checkmate levels ----------
+const Checkmate = {every: 10, is(level) { return level % this.every === 0; }, lives(level) { return this.is(level) ? 1 : 3; }};
+
 // ---------- Skins ----------
 // Skins never change a piece's or region's colour identity, only the finish around it.
 // Blend two #rrggbb colours; k is how much of `b` goes in.
@@ -371,7 +393,7 @@ const Skins = {
 const Store = {
   key: 'realmOfTruce.v1',
   load() {
-    const d = {level:1, unlocked:1, music:.4, sfx:.7, placed:[], hints:0, fails:0, time:0, score:0, scored:[], best:{}, stars:{}, coins:-1, mistakes:[], taught:false, marks:[], owned:[], pieceSkin:'classic', boardSkin:'plum', gen:3};
+    const d = {level:1, unlocked:1, music:.4, sfx:.7, placed:[], hints:0, fails:0, time:0, score:0, scored:[], best:{}, stars:{}, coins:-1, mistakes:[], taught:false, marks:[], owned:[], pieceSkin:'classic', boardSkin:'plum', gen:5};
     try {
       const s = JSON.parse(localStorage.getItem(this.key)) || {};
       for (const k of ['level','unlocked','music','sfx','hints','fails','time','score','coins']) if (Number.isFinite(s[k])) d[k] = s[k];
@@ -389,8 +411,9 @@ const Store = {
         const id = s[kind + 'Skin'];
         if (Object.hasOwn(Skins[kind], id) && Skins.owns(d, kind, id)) d[kind + 'Skin'] = id;
       }
-      // Puzzles changed in generator 3: an unfinished board from the old one no longer fits.
-      if (s.gen !== 3 && d.level !== 1) Object.assign(d, {placed: [], marks: [], scored: [], mistakes: [], hints: 0, fails: 0, time: 0});
+      // Puzzles changed in generator 4: an unfinished board from the old one no longer fits.
+      // Generator 5 only changed the Checkmate boards.
+      if ((s.gen !== 5 && s.gen !== 4 && d.level !== 1) || (s.gen !== 5 && Checkmate.is(d.level))) Object.assign(d, {placed: [], marks: [], scored: [], mistakes: [], hints: 0, fails: 0, time: 0});
     } catch (e) { console.warn('Save unreadable or storage blocked', e); }
     // Saves from before coins existed get paid for the levels already beaten.
     if (d.coins < 0) d.coins = Object.values(d.stars).filter(Boolean).length * Economy.levelReward;
@@ -479,7 +502,8 @@ class Game {
     return same.length ? {why:'That region already has a piece.', from:same} : null;
   }
   fail() {                                     // lose a heart; returns true when the round is lost
-    if (++this.save.fails < 3) { this.persist(); return false; }
+    if (++this.save.fails < Checkmate.lives(this.save.level)) { this.persist(); return false; }
+    if (Checkmate.is(this.save.level)) this.save.mistakes = [];  // a restart is a fresh attempt
     this.placed.clear(); this.marks.clear(); this.save.fails = 0; this.save.time = 0; this.pickTool(); this.persist();
     return true;
   }
@@ -550,15 +574,22 @@ const View = {
   },
   tiles(map, n, intro) {                       // rounded tiles, bridged so each region reads as one blob
     const S = this.S, rect = (x, y, w, h, fill, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
-    return map.map((id, i) => {
-      const [x, y] = this.xy(i, n), c = this.colors[id];
+    const layer = (id, i, fill, drop) => {     // one square of a region, bridged to its neighbours
+      const [x, y] = this.xy(i, n), top = y + drop;
       const right = i % n < n - 1 && map[i + 1] === id, down = i + n < n * n && map[i + n] === id;
-      let out = intro ? `<g class="tile" style="animation-delay:${(i % n + (i / n | 0)) * 45}ms">` : '<g>';
-      out += rect(x + 4, y + 4, S - 8, S - 8, c, 24);
-      if (right) out += rect(x + S - 30, y + 4, 60, S - 8, c);
-      if (down) out += rect(x + 4, y + S - 30, S - 8, 60, c);
-      if (right && down && map[i + n + 1] === id) out += rect(x + S - 30, y + S - 30, 60, 60, c);
-      return out + `<path d="${this.motifs[id]}" transform="translate(${x + 14} ${y + 14})" fill="#33203f" opacity=".3"/></g>`;
+      let out = rect(x + 4, top + 4, S - 8, S - 8, fill, 22);
+      if (right) out += rect(x + S - 30, top + 4, 60, S - 8, fill);
+      if (down) out += rect(x + 4, top + S - 30, S - 8, 60, fill);
+      if (right && down && map[i + n + 1] === id) out += rect(x + S - 30, top + S - 30, 60, 60, fill);
+      return out;
+    };
+    const wrap = (i, body) => intro ? `<g class="tile" style="animation-delay:${(i % n + (i / n | 0)) * 45}ms">${body}</g>` : body;
+    const edges = map.map((id, i) => wrap(i, layer(id, i, mix(this.colors[id], this.ink[id], .45), 6))).join('');
+    return edges + map.map((id, i) => {
+      const [x, y] = this.xy(i, n);
+      return wrap(i, layer(id, i, this.colors[id], 0)
+        + `<rect x="${x + 9}" y="${y + 9}" width="${S - 18}" height="${S - 18}" rx="17" fill="#fff" fill-opacity=".26" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>`
+        + `<path d="${this.motifs[id]}" transform="translate(${x + 16} ${y + 16})" fill="#33203f" opacity=".3"/>`);
     }).join('');
   },
   board(g, cursor, fresh) {
@@ -583,11 +614,14 @@ const View = {
     if (this.goal >= 0) { const [gx, gy] = this.xy(this.goal, n); top += `<rect class="goal" x="${gx + 6}" y="${gy + 6}" width="${S - 12}" height="${S - 12}" rx="22"/>`; }
     const b = $('board');
     b.setAttribute('viewBox', `-8 -8 ${n * S + 16} ${n * S + 16}`);
-    b.innerHTML = rect(-8, -8, n * S + 16, n * S + 16, Skins.current('board').frame, 32) + tiles + top + hits;
+    const mate = Checkmate.is(g.save.level);
+    b.innerHTML = rect(-8, -8, n * S + 16, n * S + 16, Skins.current('board').frame, 32)
+      + `<rect x="-4" y="-4" width="${n * S + 8}" height="${n * S + 8}" rx="28" fill="none" stroke="${mate ? '#ff4d79' : '#ffffff'}" stroke-opacity="${mate ? 1 : .16}" stroke-width="${mate ? 6 : 3}"/>`
+      + tiles + top + hits;
   },
   hud(g) {
     const s = g.save;
-    const mood = s.level === 1 ? '' : s.level % 5 === 0 ? ' · Breather' : ['', ' · Gentle', ' · Clever', ' · Royal'][g.puzzle.limit];
+    const mood = s.level === 1 ? '' : Checkmate.is(s.level) ? ' · Checkmate' : s.level % 5 === 0 ? ' · Breather' : ['', ' · Gentle', ' · Clever', ' · Royal'][g.puzzle.limit];
     $('level').textContent = `Level ${s.level}` + mood + (s.stars[s.level] ? ' ' + '★'.repeat(s.stars[s.level]) : '');
     $('hint').disabled = g.won;
     $('inv').innerHTML = g.inv.type.map((t, id) => {
@@ -804,15 +838,16 @@ const game = new Game();
 let cursor = 0;
 const say = text => $('msg').textContent = text;
 const CONTROLS = 'Tap to cross out. Double-tap to place.';
+const intro = () => Checkmate.is(game.save.level) ? 'Checkmate: one life only. ' + CONTROLS : CONTROLS;
 const fmt = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
 const Hearts = {
   full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff4d79" stroke="#ffd1e3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 6.00019C10.2006 3.90317 7.19377 3.2551 4.93923 5.17534C2.68468 7.09558 2.36727 10.3061 4.13778 12.5772C5.60984 14.4654 10.0648 18.4479 11.5249 19.7369C11.6882 19.8811 11.7699 19.9532 11.8652 19.9815C11.9483 20.0062 12.0393 20.0062 12.1225 19.9815C12.2178 19.9532 12.2994 19.8811 12.4628 19.7369C13.9229 18.4479 18.3778 14.4654 19.8499 12.5772C21.6204 10.3061 21.3417 7.07538 19.0484 5.17534C16.7551 3.2753 13.7994 3.90317 12 6.00019Z"/></svg>',
   lost: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#a996c4" d="M20.16,4.61A6.27,6.27,0,0,0,12,4a6.27,6.27,0,0,0-8.16,9.48l7.45,7.46a1,1,0,0,0,1.42,0l7.45-7.46A6.27,6.27,0,0,0,20.16,4.61Zm-1.41,7.45L12,18.81,5.25,12.06a4.26,4.26,0,0,1,5.54-6.45l-1.71,4a1,1,0,0,0,0,.83,1,1,0,0,0,.65.53l2.77.7L11.1,14.56a1,1,0,0,0,.46,1.34A1,1,0,0,0,12,16a1,1,0,0,0,.9-.56l2-4a1,1,0,0,0,0-.86,1.05,1.05,0,0,0-.67-.55l-2.83-.71,1.45-3.39a4.26,4.26,0,0,1,5.92,6.13Z"/></svg>'
 };
 function stats() {
-  const lives = Math.max(0, 3 - game.save.fails);
-  $('hearts').innerHTML = Hearts.full.repeat(lives) + Hearts.lost.repeat(3 - lives);
-  $('hearts').setAttribute('aria-label', `${lives} of 3 hearts left`);
+  const total = Checkmate.lives(game.save.level), lives = Math.max(0, total - game.save.fails);
+  $('hearts').innerHTML = Hearts.full.repeat(lives) + Hearts.lost.repeat(total - lives);
+  $('hearts').setAttribute('aria-label', `${lives} of ${total} hearts left`);
   $('clock').textContent = fmt(game.save.time);
   $('score').textContent = `${game.save.score} points`;
   $('coins').textContent = `${game.save.coins} coins`;
@@ -827,11 +862,13 @@ function theme() {
   const t = Skins.current('board');
   document.body.style.background = `radial-gradient(circle at 50% 0,${t.sky},${t.deep} 70%) fixed`;
 }
-function refresh(fresh) { theme(); stats(); View.paint(game.save.level); if (!game.inv.left(game.tool, game.placed)) game.pickTool(); View.board(game, cursor, fresh); View.hud(game); Tutorial.render(game); }
+function refresh(fresh) { mainEl.classList.toggle('mate', Checkmate.is(game.save.level)); theme(); stats(); View.paint(game.save.level); if (!game.inv.left(game.tool, game.placed)) game.pickTool(); View.board(game, cursor, fresh); View.hud(game); Tutorial.render(game); }
 let nextTimer = 0;
 function finishCheck() {
   if (!game.won) return;
-  Sound.play('win'); View.celebrate(game.puzzle.n); say('Truce achieved!');
+  Sound.play('win'); View.celebrate(game.puzzle.n);
+  const title = Checkmate.is(game.save.level) ? 'Checkmate cleared!' : 'Truce achieved!';
+  say(title); $('winTitle').textContent = title;
   const count = game.save.stars[game.save.level];
   $('stars').innerHTML = [0,1,2].map(k => `<span style="animation-delay:${.2 + k * .2}s">${k < count ? '★' : '☆'}</span>`).join('');
   const won = game.save.level;
@@ -867,7 +904,12 @@ function put(i) {                              // double click: place, or remove
     const m = {i, id: game.tool, text: Review.explain(game, i, game.tool, error)};
     if (!game.save.mistakes.some(x => x.i === m.i && x.id === m.id)) game.save.mistakes = [...game.save.mistakes, m].slice(-10);
     game.persist(); refresh(); View.conflict(i, error.from, game.puzzle.n); View.shake(); Sound.play('bad'); say(error.why);
-    if (error.cost) { combo = 0; if (game.fail()) { refresh(); say('Out of hearts! The board starts over.'); } else stats(); }
+    if (error.cost) {
+      combo = 0;
+      if (!game.fail()) stats();
+      else if (Checkmate.is(game.save.level)) { refresh(); say(''); $('mateWhy').textContent = m.text; $('dMate').showModal(); }
+      else { refresh(); say('Out of hearts! The board starts over.'); }
+    }
     return; }
   Tutorial.did('put'); Sound.play('place'); refresh(i); say('');
   reward(i);
@@ -900,7 +942,7 @@ function go(level) {
   combo = 0;                           // let the message paint before a slow generate
   if (building) return;
   building = true; say('Building the board…');
-  setTimeout(() => { View.why = null; game.load(level); cursor = 0; say(CONTROLS); View.intro = true; refresh(); building = false; }, 30);
+  setTimeout(() => { View.why = null; game.load(level); cursor = 0; say(intro()); View.intro = true; refresh(); building = false; }, 30);
 }
 
 addEventListener('pointerdown', () => Sound.init(game.save));
@@ -1012,7 +1054,8 @@ $('dSkins').addEventListener('click', e => {
 $('dSkins').addEventListener('close', () => { buying = ''; showMenu(); refresh(); });
 function showMenu() {
   mainEl.hidden = true; $('menu').hidden = false; $('dWin').close();
-  $('play').textContent = `Play level ${game.save.level + (game.won ? 1 : 0)}`;
+  const next = game.save.level + (game.won ? 1 : 0);
+  $('play').textContent = `Play level ${next}` + (Checkmate.is(next) ? ': Checkmate' : '');
   $('total').textContent = `★ ${Object.values(game.save.stars).reduce((a, b) => a + (Number(b) || 0), 0)} stars collected, ${game.save.coins} coins`;
   const ranks = [[0,'Pawn'], [3000,'Knight'], [9000,'Bishop'], [20000,'Rook'], [40000,'Queen'], [80000,'King']];
   const at = ranks.filter(r => game.save.score >= r[0]).length, goal = ranks[at];
@@ -1022,7 +1065,7 @@ function start(level) {
   if (level === 1) Tutorial.restart();
   $('menu').hidden = true; mainEl.hidden = false; $('dLevels').close(); $('dWin').close();
   if (level !== game.save.level) go(level);
-  else { View.intro = true; refresh(); say(game.won ? '' : CONTROLS); }
+  else { View.intro = true; refresh(); say(game.won ? '' : intro()); }
 }
 ui('tutSkip', () => { Narrator.stop(); Tutorial.step = Tutorial.steps().length; refresh(); });
 ui('restart', () => { $('sure').hidden = false; });
@@ -1032,6 +1075,8 @@ $('dOpts').addEventListener('close', () => { $('sure').hidden = true; });
 ui('play', () => start(game.save.level + (game.won ? 1 : 0)));
 $('dWin').addEventListener('close', () => clearTimeout(nextTimer));
 ui('home', showMenu); ui('wMenu', showMenu);
+ui('mateRetry', () => { $('dMate').close(); View.why = null; View.intro = true; refresh(); say(intro()); });
+ui('mateMenu', () => { $('dMate').close(); showMenu(); });
 ui('wNext', () => start(game.save.level + 1));
 ui('mHelp', () => $('dHelp').showModal());
 ui('mOpts', () => $('dOpts').showModal());
@@ -1040,14 +1085,14 @@ ui('levels', () => {
   const s = game.save;
   $('grid').innerHTML = Array.from({length: Math.max(12, s.unlocked + 3)}, (_, i) => {
     const l = i + 1;
-    return `<button data-l="${l}" ${l > s.unlocked ? 'disabled' : ''}><b>${l}</b><small>${l > s.unlocked ? 'locked' : '★'.repeat(Number(s.stars[l]) || 0) || 'new'}</small></button>`;
+    return `<button data-l="${l}" class="${Checkmate.is(l) ? 'mate' : ''}" ${Checkmate.is(l) ? `aria-label="Level ${l}, Checkmate"` : ''} ${l > s.unlocked ? 'disabled' : ''}><b>${Checkmate.is(l) ? '♚ ' : ''}${l}</b><small>${l > s.unlocked ? 'locked' : '★'.repeat(Number(s.stars[l]) || 0) || 'new'}</small></button>`;
   }).join('');
   $('dLevels').showModal();
 });
 $('grid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { Sound.play('ui'); start(+b.dataset.l); } });
 showMenu();
 refresh();
-say(game.won ? 'Solved. Open Menu to play the next level.' : CONTROLS);
+say(game.won ? 'Solved. Open Menu to play the next level.' : intro());
 </script>
 </body>
 </html>
